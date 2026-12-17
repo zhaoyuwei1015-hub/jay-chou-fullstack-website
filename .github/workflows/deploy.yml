@@ -1,0 +1,199 @@
+name: 测试、构建镜像并部署
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - README.md
+      - PROGRESS.md
+      - docs/ai/**
+      - docs/deployment/**
+      - docs/style-baselines/**
+      - work/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jay-foryou-production
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: 测试前后端
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: jay_foryou_test
+          MYSQL_USER: jay_test
+          MYSQL_PASSWORD: jay_test_password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@v4
+
+      - name: 验证 Docker Compose 配置
+        run: |
+          docker compose --env-file .env.docker.example config --quiet
+          BACKEND_IMAGE=ghcr.io/example/jay-foryou-backend \
+          FRONTEND_IMAGE=ghcr.io/example/jay-foryou-web \
+          IMAGE_TAG=test \
+          docker compose \
+            --env-file deploy/env/production.env.example \
+            -f deploy/docker/compose.prod.yml \
+            config --quiet
+
+      - name: 准备 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: 构建前端
+        env:
+          VITE_API_BASE_URL: /
+          VITE_ACHOU_CHAT_ENDPOINT: /api/ai/chat
+        run: |
+          npm --prefix frontend ci
+          npm --prefix frontend run build
+
+      - name: 准备 Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: 测试并打包后端
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_DATABASE: jay_foryou_test
+          MYSQL_USER: jay_test
+          MYSQL_PASSWORD: jay_test_password
+          JWT_SECRET: ci-only-secret-at-least-32-characters-long-2026
+        run: mvn -B -ntp clean package
+        working-directory: backend
+
+  images:
+    name: 构建并上传 Docker 镜像
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 获取源码
+        uses: actions/checkout@v4
+
+      - name: 准备 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 生成小写镜像前缀
+        id: image
+        run: |
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "prefix=ghcr.io/$owner" >> "$GITHUB_OUTPUT"
+
+      - name: 构建并上传后端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.image.outputs.prefix }}/jay-foryou-backend:${{ github.sha }}
+            ${{ steps.image.outputs.prefix }}/jay-foryou-backend:latest
+          cache-from: type=gha,scope=jay-foryou-backend
+          cache-to: type=gha,mode=max,scope=jay-foryou-backend
+
+      - name: 构建并上传前端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/
+          tags: |
+            ${{ steps.image.outputs.prefix }}/jay-foryou-web:${{ github.sha }}
+            ${{ steps.image.outputs.prefix }}/jay-foryou-web:latest
+          cache-from: type=gha,scope=jay-foryou-frontend
+          cache-to: type=gha,mode=max,scope=jay-foryou-frontend
+
+  deploy:
+    name: 发布到生产服务器
+    needs: images
+    if: ${{ vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: 获取部署配置
+        uses: actions/checkout@v4
+
+      - name: 生成服务器部署包
+        run: |
+          rm -rf deploy-bundle
+          mkdir -p deploy-bundle
+          cp deploy/docker/compose.prod.yml deploy-bundle/compose.yml
+          cp -R docs/sql deploy-bundle/sql
+          tar -czf jay-foryou-deploy.tar.gz -C deploy-bundle .
+
+      - name: 配置服务器 SSH
+        env:
+          SERVER_SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SERVER_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_key
+          printf '%s\n' "$SERVER_KNOWN_HOSTS" | tr -d '\r' > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+
+      - name: 上传部署包
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          set -euo pipefail
+          : "${SERVER_HOST:?缺少 SERVER_HOST}"
+          : "${SERVER_PORT:=22}"
+          : "${SERVER_USER:?缺少 SERVER_USER}"
+          scp -P "$SERVER_PORT" -i ~/.ssh/deploy_key \
+            jay-foryou-deploy.tar.gz \
+            "$SERVER_USER@$SERVER_HOST:/tmp/jay-foryou-${GITHUB_SHA}.tar.gz"
+
+      - name: 拉取镜像并切换版本
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_PORT: ${{ secrets.SERVER_PORT }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          set -euo pipefail
+          : "${SERVER_HOST:?缺少 SERVER_HOST}"
+          : "${SERVER_PORT:=22}"
+          : "${SERVER_USER:?缺少 SERVER_USER}"
+          archive="/tmp/jay-foryou-${GITHUB_SHA}.tar.gz"
+          ssh -p "$SERVER_PORT" -i ~/.ssh/deploy_key \
+            "$SERVER_USER@$SERVER_HOST" \
+            "if [ \"\$(id -u)\" -eq 0 ]; then /opt/jay-foryou/bin/deploy-docker-release.sh '$archive' '${GITHUB_SHA}'; else sudo -n /opt/jay-foryou/bin/deploy-docker-release.sh '$archive' '${GITHUB_SHA}'; fi"

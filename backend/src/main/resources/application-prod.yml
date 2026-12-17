@@ -1,0 +1,24 @@
+server:
+  # 直接部署时默认只允许本机代理访问；Docker 中由环境变量覆盖为 0.0.0.0
+  address: ${SERVER_ADDRESS:127.0.0.1}
+  port: 8081
+  # Nginx 会传递真实协议、域名和访客 IP
+  forward-headers-strategy: framework
+
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 5000
+      idle-timeout: 300000
+      max-lifetime: 600000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily Jay For You Docker database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10m
+Persistent=true
+Unit=jay-foryou-backup.service
+
+[Install]
+WantedBy=timers.target

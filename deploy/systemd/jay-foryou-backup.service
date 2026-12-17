@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Jay For You Docker MySQL database
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/jay-foryou/bin/backup-mysql.sh
+Nice=10

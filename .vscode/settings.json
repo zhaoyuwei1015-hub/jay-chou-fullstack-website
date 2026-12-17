@@ -1,0 +1,7 @@
+{
+    // 告诉 VS Code 的 Java 扩展去哪里读 Maven 设置（那里写着本地仓库在 D 盘、走阿里云镜像）。
+    // 不写这一行，扩展会退回 C 盘默认仓库 C:\Users\98274\.m2\repository，依赖就往 C 盘下载。
+    "java.configuration.maven.userSettings": "D:/dev/apache-maven-3.9.16/conf/settings.xml",
+    "java.configuration.updateBuildConfiguration": "interactive",
+    "java.compile.nullAnalysis.mode": "automatic"
+}

@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-JayForyouApplication<jay-foryou-backend>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.jaychou.JayForyouApplication",
+            "projectName": "jay-foryou-backend",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env.local"
+        }
+    ]
+}

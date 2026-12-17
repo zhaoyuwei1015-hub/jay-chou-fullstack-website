@@ -1,0 +1,17 @@
+.git
+.github
+.idea
+.vscode
+work
+backend
+docs
+deploy
+*.md
+*.log
+*.local
+.env
+.env.*
+frontend/node_modules
+frontend/dist
+媒体素材/albums/ai-knowledge
+媒体素材/albums/高清图片

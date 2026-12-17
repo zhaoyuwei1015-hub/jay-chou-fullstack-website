@@ -1,0 +1,43 @@
+# ---------- 依赖 ----------
+node_modules/
+.pnpm-store/
+
+# ---------- 构建产物 ----------
+dist/
+target/
+out/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# ---------- IDE ----------
+.idea/
+*.iml
+.vscode/*.log
+.github/modernize/
+
+# ---------- 日志与临时 ----------
+*.log
+logs/
+work/
+
+# ---------- 本地配置与密钥 ----------
+*.local
+.env.*
+!.env.example
+!.env.*.example
+application-local.yml
+.env
+deploy/**/*.env
+*.pem
+*.key
+*.sql.gz
+
+# ---------- 本地大型原始素材 ----------
+媒体素材/albums/高清图片/
+
+# ---------- 系统 ----------
+Thumbs.db
+Desktop.ini
+.DS_Store
+

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>周杰伦星球 · 架构框架图</title>
+<style>
+  :root{
+    --bg:#0f1115; --card:#171a21; --line:#2a2f3a;
+    --txt:#e6e9ef; --dim:#98a1b0;
+    --a1:#33c9a7; --a2:#7aa2ff; --a3:#ffb454; --a4:#f2728c;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;padding:36px 24px;background:var(--bg);color:var(--txt);
+       font-family:"Microsoft YaHei","Segoe UI",sans-serif;line-height:1.65}
+  .wrap{max-width:900px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:var(--dim);font-size:13px;margin-bottom:28px}
+  h2{font-size:15px;color:var(--dim);font-weight:600;letter-spacing:.06em;
+     margin:36px 0 14px;text-transform:uppercase}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+  .box h3{margin:0 0 6px;font-size:15px}
+  .box p{margin:0;color:var(--dim);font-size:13px}
+  .arrow{text-align:center;color:var(--a1);font-size:13px;padding:8px 0;
+         letter-spacing:.15em}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .row>.box{flex:1 1 180px;border-top:3px solid var(--a2)}
+  .row>.box.db{border-top-color:var(--a3)}
+  .row>.box.ai{border-top-color:var(--a4)}
+  .k{border-top-color:var(--a1) !important}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:600;font-size:12px;letter-spacing:.05em}
+  td:first-child{color:var(--a1);white-space:nowrap;font-weight:600}
+  .foot{color:var(--dim);font-size:12px;margin-top:32px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>周杰伦星球 · 架构框架图</h1>
+  <div class="sub">jayverse　|　Vue 3 + Spring Boot 3 + MySQL 8　|　最后更新 2026-10-10</div>
+
+  <h2>系统架构</h2>
+
+  <div class="box">
+    <h3>浏览器</h3>
+    <p>你打开网站的地方。所有页面都在这里显示。</p>
+  </div>
+  <div class="arrow">▼　HTTP / JSON</div>
+
+  <div class="box k">
+    <h3>前端　Vue 3 + Vite + Router + Pinia + Element Plus</h3>
+    <p>首页 / 作品库 / 详情 / 相册 / 新闻 / 社区互动 / 阿 chou / 管理后台</p>
+  </div>
+  <div class="arrow">▼　REST API ＋ 登录令牌 JWT</div>
+
+  <div class="box k">
+    <h3>后端　Spring Boot 3（Java 17）</h3>
+    <p>Controller 收请求 → Service 写业务 → Mapper 读写数据库</p>
+    <p>横切关注点：Spring Security + JWT 登录鉴权 / 参数校验 / 全局异常 / 日志 / 定时任务</p>
+  </div>
+  <div class="arrow">▼</div>
+
+  <div class="row">
+    <div class="box db"><h3>MySQL 8</h3><p>用户、作品、评论等业务数据</p></div>
+    <div class="box db"><h3>Redis</h3><p>缓存、点赞收藏计数</p></div>
+    <div class="box"><h3>文件存储</h3><p>头像、照片集、音频</p></div>
+    <div class="box ai"><h3>阿 chou AI</h3><p>方案待定（可能用扣子 Coze）</p></div>
+  </div>
+
+  <h2>开发阶段路线</h2>
+  <table>
+    <tr><th>阶段</th><th>做什么</th><th>主要学到</th></tr>
+    <tr><td>0</td><td>环境、仓库、规范、进度单</td><td>工程地基</td></tr>
+    <tr><td>1</td><td>用 Git 管版本：改动 → 提交 → 推送，看它出现在 GitHub</td><td>Git 完整工作流</td></tr>
+    <tr><td>2</td><td>后端起服务，第一个接口</td><td>Spring Boot、Maven</td></tr>
+    <tr><td>3</td><td>建库建表，连数据库做增删改查</td><td>SQL、MyBatis-Plus</td></tr>
+    <tr><td>4</td><td>分层 + 统一返回 + 全局异常 + 日志</td><td>工程分层</td></tr>
+    <tr><td>5</td><td>前端起项目，页面调到后端数据</td><td>Vue 3、Vite、Axios</td></tr>
+    <tr><td>6</td><td>第一个完整业务：列表 + 分页 + 详情</td><td>前后端联调</td></tr>
+    <tr><td>7</td><td>注册登录、密码加密、JWT、角色权限</td><td>Spring Security</td></tr>
+    <tr><td>8</td><td>收藏 / 点赞 / 评论 + Redis</td><td>Redis、并发</td></tr>
+    <tr><td>9</td><td>头像与图集上传</td><td>文件上传</td></tr>
+    <tr><td>10</td><td>管理后台 + 数据看板</td><td>CRUD 抽象、权限</td></tr>
+    <tr><td>11</td><td>阿 chou：接入 AI 助手（方案待定）</td><td>接口对接、流式回答</td></tr>
+    <tr><td>12</td><td>测试、接口文档、容器化与部署</td><td>JUnit、Docker Compose、Caddy、GitHub Actions</td></tr>
+  </table>
+
+  <h2>每个阶段都走同一个闭环</h2>
+  <div class="box">
+    <p>想清楚要什么 → 定数据结构 → 定接口 → 写后端 → 写前端 → 联调 → 自测 → 提交 Git → 更新进度单</p>
+  </div>
+
+  <div class="foot">这个文件就是一份"交付文件"：放在 docs\ 里，双击就能用浏览器打开。</div>
+</div>
+</body>
+</html>

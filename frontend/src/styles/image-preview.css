@@ -1,0 +1,155 @@
+.image-preview {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  background: rgba(4, 4, 6, 0.9);
+}
+
+.image-preview__stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(76vw, calc(68vh * var(--image-aspect)), 820px);
+  aspect-ratio: var(--image-aspect);
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
+.image-preview__card {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 8px;
+  background: #111113;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.image-preview__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  user-select: none;
+}
+
+.image-preview__card.is-loaded .image-preview__image {
+  opacity: 1;
+}
+
+.image-preview__close {
+  position: absolute;
+  z-index: 2;
+  top: 22px;
+  right: 22px;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(12, 12, 14, 0.78);
+  color: #fff;
+  cursor: pointer;
+  place-items: center;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.image-preview__close:hover {
+  border-color: rgba(255, 255, 255, 0.58);
+  background: rgba(30, 30, 33, 0.9);
+}
+
+.image-preview__close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.image-preview__close span::before,
+.image-preview__close span::after {
+  position: absolute;
+  top: 21px;
+  left: 13px;
+  width: 18px;
+  height: 1px;
+  background: currentColor;
+  content: "";
+}
+
+.image-preview__close span::before {
+  transform: rotate(45deg);
+}
+
+.image-preview__close span::after {
+  transform: rotate(-45deg);
+}
+
+.image-preview-enter-active,
+.image-preview-leave-active {
+  transition: opacity 280ms ease;
+}
+
+.image-preview-enter-active .image-preview__stage {
+  transition:
+    transform 500ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 260ms ease;
+}
+
+.image-preview-leave-active .image-preview__stage {
+  transition:
+    transform 240ms cubic-bezier(0.4, 0, 1, 1),
+    opacity 200ms ease;
+}
+
+.image-preview-enter-from,
+.image-preview-leave-to {
+  opacity: 0;
+}
+
+.image-preview-enter-from .image-preview__stage {
+  opacity: 0;
+  transform:
+    translate3d(
+      calc(-50% + var(--entry-x)),
+      calc(-50% + var(--entry-y)),
+      0
+    )
+    scale(0.28);
+}
+
+.image-preview-leave-to .image-preview__stage {
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale(0.84);
+}
+
+@media (max-width: 700px) {
+  .image-preview__stage {
+    width: min(88vw, calc(68svh * var(--image-aspect)));
+  }
+
+  .image-preview__close {
+    top: 16px;
+    right: 16px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .image-preview__close span::before,
+  .image-preview__close span::after {
+    top: 19px;
+    left: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image-preview-enter-active .image-preview__stage,
+  .image-preview-leave-active .image-preview__stage {
+    transition-duration: 1ms;
+  }
+}

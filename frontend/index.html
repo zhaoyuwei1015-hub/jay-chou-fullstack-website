@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="周杰伦星球：从音乐、电影和故事出发，收藏属于你的 Jay 时光。"
+    />
+    <meta name="theme-color" content="#081225" />
+    <link
+      rel="preload"
+      href="/src/assets/fonts/SmileySans-Oblique.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <style>
+      /*
+       * Loader animation adapted from the MIT-licensed loader by ZacharyCrespin.
+       * https://uiverse.io/ZacharyCrespin/soft-bear-48
+       */
+      html,
+      body {
+        margin: 0;
+        background: #0b0613;
+      }
+
+      body.is-booting {
+        overflow: hidden;
+      }
+
+      #app {
+        min-height: 100vh;
+        opacity: 1;
+        transition: opacity 800ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      body.is-booting #app {
+        opacity: 0;
+      }
+
+      body.is-booting.boot-ready #app {
+        opacity: 1;
+        transition-delay: 120ms;
+      }
+
+      .boot-loader {
+        position: fixed;
+        z-index: 9999;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: 34px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 50% 45%, rgba(94, 20, 228, 0.2), transparent 29%),
+          radial-gradient(circle at 78% 18%, rgba(151, 8, 244, 0.12), transparent 24%),
+          #0b0613;
+        color: #f4f1fa;
+        font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+        opacity: 1;
+        transition:
+          opacity 760ms cubic-bezier(0.16, 1, 0.3, 1),
+          visibility 760ms step-end,
+          transform 760ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .boot-loader__threads {
+        position: absolute;
+        z-index: 0;
+        inset: 0;
+        display: block;
+        width: 100%;
+        height: 100%;
+        opacity: 0.92;
+        mix-blend-mode: screen;
+        pointer-events: none;
+      }
+
+      .boot-loader.is-leaving {
+        visibility: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transform: scale(1.035);
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        #app {
+          transition-duration: 0.01ms;
+        }
+
+        .boot-loader {
+          transition-duration: 0.01ms;
+        }
+      }
+    </style>
+    <title>周杰伦星球</title>
+  </head>
+  <body class="is-booting">
+    <div
+      id="boot-loader"
+      class="boot-loader"
+      role="status"
+      aria-live="polite"
+      aria-label="正在进入周杰伦星球"
+    >
+      <canvas id="boot-threads" class="boot-loader__threads" aria-hidden="true"></canvas>
+    </div>
+
+    <div id="app"></div>
+    <script defer src="/loader-threads.js"></script>
+    <script type="module" src="/src/main.js"></script>
+    <noscript>
+      <style>
+        #boot-loader {
+          display: none;
+        }
+
+        body.is-booting {
+          overflow: auto;
+        }
+      </style>
+    </noscript>
+  </body>
+</html>
