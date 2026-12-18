@@ -201,6 +201,9 @@ let animationStartedAt = 0
 let galleryReady = false
 let prefersReducedMotion = false
 let wheelHoldEnabled = false
+let touchHoldEnabled = false
+let inputHoldEnabled = false
+let touchHoldStartY = null
 let targetProgress = 0
 let visualProgress = 0
 let progressVelocity = 0
@@ -1389,7 +1392,7 @@ function clearWallHoldTimer() {
 }
 
 function beginWallHold() {
-  if (wallHoldState !== 'idle' || !wheelHoldEnabled) return
+  if (wallHoldState !== 'idle' || !inputHoldEnabled) return
   setWallHoldState('holding')
   wallHoldUntil = 0
   wallHoldScrollY = wallHoldScrollPosition()
@@ -1420,7 +1423,7 @@ function startWallHoldClock(timestamp) {
 }
 
 function resolveWallHold(rawProgress) {
-  if (!wheelHoldEnabled) return rawProgress
+  if (!inputHoldEnabled) return rawProgress
 
   if (wallHoldState === 'idle' && rawProgress >= wallHoldEnterProgress) {
     beginWallHold()
@@ -1616,6 +1619,46 @@ function handleWheel(event) {
   }
 }
 
+function handleTouchStart(event) {
+  if (!touchHoldEnabled || event.touches.length !== 1) return
+  touchHoldStartY = event.touches[0].clientY
+}
+
+function handleTouchMove(event) {
+  if (
+    !touchHoldEnabled
+    || !gallery
+    || event.touches.length !== 1
+    || touchHoldStartY === null
+  ) {
+    return
+  }
+
+  const nextY = event.touches[0].clientY
+  const downwardScrollDistance = touchHoldStartY - nextY
+
+  if (downwardScrollDistance < -8) {
+    if (wallHoldState === 'holding' || wallHoldState === 'armed') {
+      cancelWallHold()
+    }
+    return
+  }
+
+  if (wallHoldState === 'holding') {
+    event.preventDefault()
+    return
+  }
+
+  if (wallHoldState === 'armed' && downwardScrollDistance > 8) {
+    setWallHoldState('released')
+    touchHoldStartY = nextY
+  }
+}
+
+function handleTouchEnd() {
+  touchHoldStartY = null
+}
+
 function pointInsidePositionedCard(card, x, y) {
   const deltaX = x - card.x
   const deltaY = y - card.y
@@ -1758,10 +1801,10 @@ onMounted(() => {
   interactionHint = stage.querySelector('.song-silk-gallery__interaction-hint')
   nextCopy = stage.querySelector('.song-silk-gallery__next-copy')
   prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  wheelHoldEnabled = (
-    window.matchMedia('(hover: hover) and (pointer: fine)').matches
-    && !prefersReducedMotion
-  )
+  const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+  wheelHoldEnabled = finePointer && !prefersReducedMotion
+  touchHoldEnabled = !finePointer && !prefersReducedMotion
+  inputHoldEnabled = wheelHoldEnabled || touchHoldEnabled
   animationStartedAt = performance.now()
   galleryReady = false
 
@@ -1832,6 +1875,10 @@ onMounted(() => {
   }
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('wheel', handleWheel, { passive: false })
+  window.addEventListener('touchstart', handleTouchStart, { passive: true })
+  window.addEventListener('touchmove', handleTouchMove, { passive: false })
+  window.addEventListener('touchend', handleTouchEnd, { passive: true })
+  window.addEventListener('touchcancel', handleTouchEnd, { passive: true })
   window.addEventListener('resize', resizeCanvas, { passive: true })
   canvas.addEventListener('pointerenter', handlePointerMove)
   canvas.addEventListener('pointermove', handlePointerMove)
@@ -1844,6 +1891,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleScroll)
   window.removeEventListener('wheel', handleWheel)
+  window.removeEventListener('touchstart', handleTouchStart)
+  window.removeEventListener('touchmove', handleTouchMove)
+  window.removeEventListener('touchend', handleTouchEnd)
+  window.removeEventListener('touchcancel', handleTouchEnd)
   window.removeEventListener('resize', resizeCanvas)
   window.clearTimeout(handleScroll.tailTimer)
   clearWallHoldTimer()

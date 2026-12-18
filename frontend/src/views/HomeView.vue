@@ -1,6 +1,7 @@
 <script setup>
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
+import FadeContent from '../components/FadeContent.vue'
 import SiteShell from '../components/SiteShell.vue'
 import DriftWall from '../components/home/DriftWall.vue'
 import InfiniteSpiral from '../components/home/InfiniteSpiral.vue'
@@ -11,8 +12,6 @@ import { lyricAlbums } from '../data/homeLyrics'
 import { useAuthStore } from '../stores/auth'
 import { albumCoverUrls } from '../utils/albumCovers'
 
-const loadFadeContent = () => import('../components/FadeContent.vue')
-const FadeContent = defineAsyncComponent(loadFadeContent)
 const authStore = useAuthStore()
 const introSection = ref(null)
 const journeySection = ref(null)
@@ -143,39 +142,6 @@ function updateViewportWidth() {
   viewportWidth.value = window.innerWidth
 }
 
-function preloadImage(url) {
-  return new Promise((resolve) => {
-    const image = new Image()
-    image.onload = resolve
-    image.onerror = resolve
-    image.src = url
-  })
-}
-
-async function prepareHomeAssets() {
-  if (window.__jayHomeAssetsReady) {
-    return
-  }
-
-  const maximumWait = new Promise((resolve) => {
-    window.setTimeout(resolve, 6500)
-  })
-  const fontReady = document.fonts?.load('16px "Smiley Sans"')?.catch(() => undefined)
-    ?? Promise.resolve()
-  const coverImages = Object.values(albumCoverUrls).map(preloadImage)
-
-  await Promise.race([
-    Promise.allSettled([
-      fontReady,
-      loadFadeContent(),
-      ...coverImages,
-    ]),
-    maximumWait,
-  ])
-
-  window.__jayHomeAssetsReady = true
-}
-
 function activateHome() {
   if (homeActivated) {
     return
@@ -222,39 +188,8 @@ async function revealHome() {
   window.__jayReturnToHomeJourney = false
   returningToJourney.value = returnToJourney
 
-  if (returnToJourney) {
-    homeReady.value = true
-    await nextTick()
-    scrollHomeToJourney()
-    activateHome()
-    window.dispatchEvent(new CustomEvent('jay:boot-ready'))
-    prepareHomeAssets().catch(() => undefined)
-    return
-  }
-
-  if (!isInitialBoot && window.__jayHomeAssetsReady) {
-    homeReady.value = true
-    await nextTick()
-    activateHome()
-    return
-  }
-
-  await prepareHomeAssets()
-  if (isUnmounted) {
-    return
-  }
-
   homeReady.value = true
   await nextTick()
-  await new Promise((resolve) => {
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(resolve)
-    })
-  })
-
-  if (isUnmounted) {
-    return
-  }
 
   if (returnToJourney) {
     scrollHomeToJourney()
