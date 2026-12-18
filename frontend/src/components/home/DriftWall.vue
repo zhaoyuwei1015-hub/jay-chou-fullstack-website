@@ -104,6 +104,7 @@ let velocities = []
 let pointerTarget = { x: 0, y: 0 }
 let pointerCurrent = { x: 0, y: 0 }
 let motionQuery = null
+let pointerEffectsEnabled = false
 
 function handleMotionChange(event) {
   reducedMotion.value = event.matches
@@ -149,7 +150,10 @@ function setTrackRef(element, columnIndex) {
   }
 }
 
-function activateTile(key, columnIndex) {
+function activateTile(key, columnIndex, event) {
+  if (!pointerEffectsEnabled || event?.pointerType === 'touch') {
+    return
+  }
   activeTileKey.value = key
   activeColumn.value = columnIndex
 }
@@ -160,7 +164,13 @@ function releaseTile() {
 }
 
 function handlePointerMove(event) {
-  if (!containerRef.value || reducedMotion.value || props.parallax <= 0) {
+  if (
+    !pointerEffectsEnabled
+    || event.pointerType === 'touch'
+    || !containerRef.value
+    || reducedMotion.value
+    || props.parallax <= 0
+  ) {
     return
   }
 
@@ -253,6 +263,7 @@ function animate(timestamp) {
 }
 
 onMounted(() => {
+  pointerEffectsEnabled = window.matchMedia('(hover: hover) and (pointer: fine)').matches
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   reducedMotion.value = motionQuery.matches
   motionQuery.addEventListener('change', handleMotionChange)
@@ -314,7 +325,7 @@ onBeforeUnmount(() => {
               :class="{
                 'is-active': activeTileKey === `${columnIndex}-${copyIndex}-${itemIndex}`,
               }"
-              @pointerenter="activateTile(`${columnIndex}-${copyIndex}-${itemIndex}`, columnIndex)"
+              @pointerenter="activateTile(`${columnIndex}-${copyIndex}-${itemIndex}`, columnIndex, $event)"
               @pointerleave="releaseTile"
             >
               <span class="drift-wall__inner">

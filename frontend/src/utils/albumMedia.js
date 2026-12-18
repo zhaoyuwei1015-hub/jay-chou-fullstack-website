@@ -23,6 +23,7 @@ export function getAlbumStills(title, count = 6) {
     used.add(index)
     selected.push({
       ...songGalleryImages[index],
+      url: songGalleryImages[index].previewUrl,
       slot: selected.length,
       alt: `《${title}》影像画面 ${selected.length + 1}`,
     })
@@ -33,6 +34,7 @@ export function getAlbumStills(title, count = 6) {
     used.add(index)
     selected.push({
       ...songGalleryImages[index],
+      url: songGalleryImages[index].previewUrl,
       slot: selected.length,
       alt: `《${title}》影像画面 ${selected.length + 1}`,
     })

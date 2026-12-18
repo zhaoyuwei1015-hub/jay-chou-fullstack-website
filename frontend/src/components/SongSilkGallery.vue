@@ -5,9 +5,10 @@ import HoloImagePreview from './HoloImagePreview.vue'
 import { songGalleryImages } from '../utils/galleryImages'
 
 const items = songGalleryImages.map(
-  ({ index, url }, galleryIndex) => ({
-    src: url,
-    hdSrc: url,
+  ({ index, cardUrl, previewUrl, originalUrl }, galleryIndex) => ({
+    src: cardUrl,
+    hdSrc: previewUrl,
+    originalSrc: originalUrl,
     index,
     name: `gallery-${galleryIndex + 1}`,
     atlasColumns: 1,
@@ -199,6 +200,7 @@ let pixelRatio = 1
 let animationStartedAt = 0
 let galleryReady = false
 let prefersReducedMotion = false
+let wheelHoldEnabled = false
 let targetProgress = 0
 let visualProgress = 0
 let progressVelocity = 0
@@ -1387,7 +1389,7 @@ function clearWallHoldTimer() {
 }
 
 function beginWallHold() {
-  if (wallHoldState !== 'idle' || prefersReducedMotion) return
+  if (wallHoldState !== 'idle' || !wheelHoldEnabled) return
   setWallHoldState('holding')
   wallHoldUntil = 0
   wallHoldScrollY = wallHoldScrollPosition()
@@ -1418,7 +1420,7 @@ function startWallHoldClock(timestamp) {
 }
 
 function resolveWallHold(rawProgress) {
-  if (prefersReducedMotion) return rawProgress
+  if (!wheelHoldEnabled) return rawProgress
 
   if (wallHoldState === 'idle' && rawProgress >= wallHoldEnterProgress) {
     beginWallHold()
@@ -1578,7 +1580,7 @@ function handleScroll() {
 }
 
 function handleWheel(event) {
-  if (prefersReducedMotion || !gallery || event.deltaY === 0) return
+  if (!wheelHoldEnabled || !gallery || event.deltaY === 0) return
 
   if (event.deltaY < 0) {
     if (wallHoldState === 'holding' || wallHoldState === 'armed') {
@@ -1659,6 +1661,7 @@ function openPreviewAt(clientX, clientY) {
     if (!pointInsidePositionedCard(card, x, y)) continue
     previewImage.value = {
       src: card.hdSrc,
+      originalSrc: card.originalSrc,
       alt: `周杰伦歌曲影像 ${card.index + 1}`,
       originX: clientX,
       originY: clientY,
@@ -1690,27 +1693,35 @@ function sendPointer(event, click = false, pressed = event.buttons > 0) {
 }
 
 function handlePointerMove(event) {
+  if (event.pointerType === 'touch') return
   sendPointer(event)
 }
 
 function handlePointerDown(event) {
-  canvas.setPointerCapture?.(event.pointerId)
   pointerDownState = {
     id: event.pointerId,
     x: event.clientX,
     y: event.clientY,
     at: performance.now(),
+    pointerType: event.pointerType,
   }
+  if (event.pointerType === 'touch') {
+    return
+  }
+
+  canvas.setPointerCapture?.(event.pointerId)
   sendPointer(event, true, true)
 }
 
 function handlePointerUp(event) {
   const down = pointerDownState
   pointerDownState = null
-  if (canvas.hasPointerCapture?.(event.pointerId)) {
-    canvas.releasePointerCapture(event.pointerId)
+  if (event.pointerType !== 'touch') {
+    if (canvas.hasPointerCapture?.(event.pointerId)) {
+      canvas.releasePointerCapture(event.pointerId)
+    }
+    sendPointer(event, false, false)
   }
-  sendPointer(event, false, false)
   const distance = down
     ? Math.hypot(event.clientX - down.x, event.clientY - down.y)
     : Number.POSITIVE_INFINITY
@@ -1747,6 +1758,10 @@ onMounted(() => {
   interactionHint = stage.querySelector('.song-silk-gallery__interaction-hint')
   nextCopy = stage.querySelector('.song-silk-gallery__next-copy')
   prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  wheelHoldEnabled = (
+    window.matchMedia('(hover: hover) and (pointer: fine)').matches
+    && !prefersReducedMotion
+  )
   animationStartedAt = performance.now()
   galleryReady = false
 
@@ -1839,12 +1854,7 @@ onBeforeUnmount(() => {
   canvas?.removeEventListener('pointercancel', handlePointerLeave)
   canvas?.removeEventListener('pointerleave', handlePointerLeave)
   if (frame) window.cancelAnimationFrame(frame)
-  if (galleryWorker) {
-    galleryWorker.terminate()
-  } else {
-    atlasImage.onload = null
-    atlasImage.src = ''
-  }
+  galleryWorker?.terminate()
 })
 </script>
 
@@ -1937,6 +1947,7 @@ onBeforeUnmount(() => {
       v-if="previewImage"
       :key="previewImage.key"
       :src="previewImage.src"
+      :original-src="previewImage.originalSrc"
       :alt="previewImage.alt"
       :origin-x="previewImage.originX"
       :origin-y="previewImage.originY"

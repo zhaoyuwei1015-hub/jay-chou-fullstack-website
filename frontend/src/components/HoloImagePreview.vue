@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 const props = defineProps({
   src: { type: String, required: true },
+  originalSrc: { type: String, default: '' },
   alt: { type: String, default: '歌曲影像预览' },
   originX: { type: Number, default: 0 },
   originY: { type: Number, default: 0 },
@@ -14,6 +15,8 @@ const closeButton = ref(null)
 const imageElement = ref(null)
 const imageAspect = ref(1)
 const hasLoaded = ref(false)
+const showingOriginal = ref(false)
+const originalLoaded = ref(false)
 let previousBodyOverflow = ''
 
 const entryOffsetX = Math.round(
@@ -29,6 +32,12 @@ const cardStyle = computed(() => ({
   '--entry-y': `${entryOffsetY}px`,
 }))
 
+const currentSrc = computed(() => (
+  showingOriginal.value && props.originalSrc
+    ? props.originalSrc
+    : props.src
+))
+
 function close() {
   emit('close')
 }
@@ -38,6 +47,16 @@ function updateImageRatio() {
   if (!image?.naturalWidth || !image.naturalHeight) return
   imageAspect.value = image.naturalWidth / image.naturalHeight
   hasLoaded.value = true
+  if (showingOriginal.value) {
+    originalLoaded.value = true
+  }
+}
+
+function toggleOriginal() {
+  if (!props.originalSrc) return
+  showingOriginal.value = !showingOriginal.value
+  originalLoaded.value = false
+  hasLoaded.value = false
 }
 
 function handleKeydown(event) {
@@ -89,11 +108,24 @@ onBeforeUnmount(() => {
             <img
               ref="imageElement"
               class="image-preview__image"
-              :src="src"
+              :src="currentSrc"
               :alt="alt"
               draggable="false"
               @load="updateImageRatio"
             />
+            <button
+              v-if="originalSrc"
+              class="image-preview__original"
+              type="button"
+              :aria-pressed="showingOriginal"
+              @click="toggleOriginal"
+            >
+              {{
+                showingOriginal
+                  ? originalLoaded ? '返回高清预览' : '正在加载原图…'
+                  : '查看原图'
+              }}
+            </button>
           </figure>
         </div>
       </section>

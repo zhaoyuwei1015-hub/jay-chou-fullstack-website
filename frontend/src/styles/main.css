@@ -7,6 +7,7 @@
 }
 
 :root {
+  color-scheme: only light;
   --night-950: #050b18;
   --night-900: #081225;
   --night-850: #0a172d;

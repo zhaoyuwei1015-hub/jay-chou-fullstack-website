@@ -7,6 +7,24 @@ const galleryImageModules = import.meta.glob(
   },
 )
 
+const cardImageModules = import.meta.glob(
+  '../assets/song-gallery-card/*.webp',
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+)
+
+const previewImageModules = import.meta.glob(
+  '../assets/song-gallery-preview/*.webp',
+  {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  },
+)
+
 function sourceFileName(path) {
   return path.split('/').pop() || ''
 }
@@ -22,12 +40,28 @@ function compareSourceNames([leftPath], [rightPath]) {
   )
 }
 
+function sortedModuleUrls(modules) {
+  return Object.entries(modules)
+    .sort(([leftPath], [rightPath]) =>
+      sourceFileName(leftPath).localeCompare(sourceFileName(rightPath), 'en', {
+        numeric: true,
+      }),
+    )
+    .map(([, url]) => url)
+}
+
+const cardImageUrls = sortedModuleUrls(cardImageModules)
+const previewImageUrls = sortedModuleUrls(previewImageModules)
+
 export const songGalleryImages = Object.freeze(
   Object.entries(galleryImageModules)
     .sort(compareSourceNames)
     .map(([path, url], index) => ({
       index,
       url,
+      cardUrl: cardImageUrls[index] || url,
+      previewUrl: previewImageUrls[index] || url,
+      originalUrl: url,
       sourceName: sourceFileName(path),
     })),
 )

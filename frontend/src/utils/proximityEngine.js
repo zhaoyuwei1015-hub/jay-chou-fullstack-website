@@ -44,23 +44,13 @@ function tick(timestamp) {
 }
 
 function handlePointerMove(event) {
-  pointer = {
-    x: event.clientX,
-    y: event.clientY,
-    active: true,
-  }
-  requestFrame()
-}
-
-function handleTouchMove(event) {
-  const touch = event.touches[0]
-  if (!touch) {
+  if (event.pointerType === 'touch') {
     return
   }
 
   pointer = {
-    x: touch.clientX,
-    y: touch.clientY,
+    x: event.clientX,
+    y: event.clientY,
     active: true,
   }
   requestFrame()
@@ -83,9 +73,6 @@ function ensureListeners() {
 
   listening = true
   window.addEventListener('pointermove', handlePointerMove, { passive: true })
-  window.addEventListener('touchmove', handleTouchMove, { passive: true })
-  window.addEventListener('touchend', handlePointerLeave, { passive: true })
-  window.addEventListener('touchcancel', handlePointerLeave, { passive: true })
   window.addEventListener('scroll', handleLayoutChange, { capture: true, passive: true })
   window.addEventListener('resize', handleLayoutChange, { passive: true })
   document.documentElement.addEventListener('pointerleave', handlePointerLeave)
