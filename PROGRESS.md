@@ -2,12 +2,12 @@
 
 以下内容是当前最新状态，开新对话时先看这里，再看下方历史记录。
 
-- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线、GitHub Actions 自动部署验收、首次真实 MySQL 备份与恢复演练、三项高优先级业务修复，以及四项实测有效的性能优化：专辑页请求数从 17 降到 2，首页 LCP 中位数从 4372 ms 降到 2320 ms，专辑详情页视频从 14.28 MB 降到 2.51 MB，首页 CLS 为 0。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS。
-- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `9b89ca9`（压缩专辑视频降低传输量）；此前为 `109d683`（缩短首页揭示动画延迟）、`18699a3`（移除首页强制启动等待）、`819a707`（专辑页仅预加载当前专辑曲目）、`402a71b`（增加 AI 全站与用户级限流）、`39f7b2d`（修复超大页码分页溢出）、`94dc9f7`（修复歌曲搜索与中文种子编码）、`5e26a30`（记录首次服务器上线状态）、`af743fc`（修复 MySQL 容器读取 SQL 的文件权限）、`5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
+- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线、GitHub Actions 自动部署验收、首次真实 MySQL 备份与恢复演练、三项高优先级业务修复、四项实测有效的性能优化，并把前端依赖审计告警清零：专辑页请求数从 17 降到 2，首页 LCP 中位数从 4372 ms 降到 2320 ms，专辑视频从 14.28 MB 降到 2.51 MB，首页 CLS 为 0，`npm audit` 为 0。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS。
+- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `146f4cb`（升级 Axios 修复重定向凭据漏洞）；此前依次为 `0be4895`（Element Plus 最小安全版本）、`4e760da`（Vite 安全补丁）、`4f90fac`（修复 vgpu 的 MCP 工具依赖）、`9b89ca9`（压缩专辑视频）、`109d683`（首页揭示动画）、`18699a3`（首页启动等待）、`819a707`（专辑页请求）、`402a71b`（AI 限流）、`39f7b2d`（分页溢出）、`94dc9f7`（搜索与中文编码）、`5e26a30`（首次上线）。
 - **服务器**：阿里云轻量应用服务器，西南 1（成都），Ubuntu 24.04，2 vCPU、2 GiB 内存、40 GiB ESSD，公网 IP `8.137.77.127`，到期时间 2027-12-18。已创建 `before-docker` 快照，可回滚到安装前。
 - **服务器资源调整**：已创建并启用 `/swapfile` 2GB Swap，重启后自动挂载；已将 `vm.swappiness` 最终确认并持久化为 `10`。
 - **当前公网地址**：`http://8.137.77.127`。因为尚未购买域名，服务器 `.env` 暂时使用 `SITE_ADDRESS=:80` 和 `CORS_ALLOWED_ORIGINS=http://8.137.77.127`，所以目前是 HTTP 测试地址，不是正式 HTTPS 地址。
-- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。推送 `9b89ca9` 后，自动部署完成，服务器 `/opt/jay-foryou/current-image-tag` 和前后端容器均切换到提交 `9b89ca9c8482f9a36a7f1b714a95648cad458d8f` 对应的镜像。
+- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。推送 `146f4cb` 后，自动部署完成，服务器 `/opt/jay-foryou/current-image-tag` 和前后端容器均切换到提交 `146f4cb6fd824abfaa49e5d3e387a620b63e686a` 对应的镜像。
 - **镜像来源**：后端和网页镜像来自 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-backend` 与 `jay-foryou-web`。国内服务器访问 Docker Hub 会超时，因此 GitHub Actions 已将官方 `mysql:8.0` 同步为 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-mysql:8.0`，正式 Compose 只从 GHCR 拉取 MySQL。
 - **容器状态**：自动部署完成后，`mysql` 为 healthy，`backend` 为 healthy，`web` 为 running；MySQL 卷为 `jay-foryou-mysql-data`，Caddy 使用 `jay-foryou-caddy-data` 和 `jay-foryou-caddy-config`。
 - **公网验证**：自动部署后首页返回 HTTP 200，`/api/songs?page=1&size=1` 返回 HTTP 200；此前已确认总数 176，并通过公网 `/api/ai/chat` 完成游客回答验证。
@@ -16,10 +16,24 @@
 - **域名与 HTTPS**：尚未购买域名，也未开始 ICP 备案。后续购买域名并完成备案后，把服务器 `.env` 的 `SITE_ADDRESS` 改为正式域名、`CORS_ALLOWED_ORIGINS` 改为 `https://正式域名`，重启 web 容器，让 Caddy 自动申请证书。
 - **首页背景差异诊断**：线上 `http://8.137.77.127` 的首页背景变成简化版本，不是构建或部署遗漏；纯 HTTP 公网 IP 不是安全上下文，浏览器不提供 `navigator.gpu`，`AeroShards` 因而回退到 Canvas 兼容效果。本地 `http://localhost` 属于安全上下文，所以会使用完整的 WebGPU 效果。已在 Chrome 中把该测试地址临时加入“将不安全来源视为安全”，重启后线上背景恢复为完整 WebGPU 效果，原因得到实际验证。长期应通过正式域名和 HTTPS 解决。
 - **已修复业务与性能问题**：歌曲搜索不再匹配专辑简介，“菊花”只返回《菊花台》；线上内容表的双重编码中文已修复，SQL 初始化脚本已声明 UTF-8；分页已避免溢出并把非法超大数字改为 HTTP 400；AI 已实现游客每 IP 每分钟 10 次、登录用户每账号每分钟 20 次、全站每分钟 60 次的三层限流；专辑页 API 请求由 17 降到 2；首页 LCP 中位数 2320 ms、CLS 0；专辑视频从 14.28 MB 降至 2.51 MB，详情页总传输从 15.69 MB 降至 3.92 MB。
-- **已知未修复问题**：首页在纯 HTTP 下仍会回退到 Canvas 背景；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。正式公开前还应购买域名、完成备案并启用 HTTPS。
+- **已知未修复问题**：首页在纯 HTTP 下仍会回退到 Canvas 背景；正式公开前还应购买域名、完成备案并启用 HTTPS，并轮换此前截图中暴露过的密钥。
 - **安全提醒**：部署过程中曾有多张截图显示过 Coze Token 的部分或完整内容和服务器临时信息；正式公开前建议轮换 Coze Token、JWT 密钥和数据库密码，并同步更新服务器 `/opt/jay-foryou/.env` 后重启 backend。GitHub 仓库当前是公开可读，确认是否接受源码公开。
-- **下一步顺序**：处理前端依赖安全告警并评估升级影响；需要正式对外展示时购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
-- **下次开局第一句话**：“读取 `PROGRESS.md`，开始评估并处理前端依赖安全告警。”
+- **下一步顺序**：先轮换此前在截图或聊天中出现过的 Coze Token、JWT 密钥和数据库密码；需要正式对外展示时购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
+- **下次开局第一句话**：“读取 `PROGRESS.md`，开始轮换曾暴露的密钥并验证服务正常。”
+
+## 2026-12-18 将前端依赖审计告警从 5 条清零
+
+- 初始 `npm audit`：1 个严重、3 个高危、1 个中危，共 5 条；危险链分别是 Vite 开发服务器、Element Plus `el-link`、Axios 的 `follow-redirects`，以及顶层 `vgpu` 带入的四个 MCP 服务端漏洞。
+- `vgpu` 工具链：项目既直接导入 `vgpu` 客户端 API，也直接导入 `@vgpu/wgsl/prepare`。现在显式声明 `@vgpu/wgsl@0.6.0`，保留 `vgpu@0.6.0`，通过 npm `overrides` 把其固定的 `@modelcontextprotocol/server` 从 2.0.0 提升到 2.3.0；4 条 MCP 告警消失，WebGPU 客户端构建不变。
+- Vite：从 6.4.5 升级到 6.4.6，保持 Vite 6 主版本；生产构建成功，输出资源哈希与升级前完全一致。
+- Element Plus：漏洞修复线为 `>2.11.0`。2.14.10 虽可修复，但会让首屏 JS 增加约 15 KB gzip；改用最小安全版本 2.11.1，构建增加约 1.6 KB gzip，审计中危告警消失。
+- Axios：从 1.20.0 升级到 1.22.0，传递的 `follow-redirects` 从有漏洞的 1.16.1 提升到 1.16.3；审计高危告警消失。
+- 四个依赖变更分别形成独立提交，最终 `npm audit` 报告 0 个漏洞；前端生产构建成功，GitHub Actions 自动部署和服务器镜像切换完成，当前镜像标签为 `146f4cb6fd824abfaa49e5d3e387a620b63e686a`。
+- 真实浏览器回归：登录页 Element Plus 表单正常；歌曲页“菊花”只返回《菊花台》；专辑筛选菜单正常显示 17 个选项；“全部歌曲”页显示 12 条并可翻到第 2 页；页面横向溢出为 0，控制台错误为 0。截图保存在 `work\dependency-upgrade-login.png` 与 `work\dependency-upgrade-songs.png`。
+- 包体最终变化：初始 JS 从约 146.08 KB gzip 增至约 150.69 KB gzip，增加约 4.6 KB；这是同时修复 Element Plus 与 Axios 后的结果，验收的页面功能和样式保持正常。
+- 当前小步已完成；你现在已经知道，依赖升级既要看审计结果，也要看锁文件、传递依赖、构建产物、真实页面回归和包体变化，不能只改 `package.json` 版本号。
+- 下一步：轮换曾暴露的密钥并验证服务正常。
+- 下次开局第一句话：读取 `PROGRESS.md`，开始轮换曾暴露的密钥并验证服务正常。
 
 ## 2026-12-18 将专辑视频从 14.28 MB 降到 2.51 MB
 
