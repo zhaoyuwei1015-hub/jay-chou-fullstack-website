@@ -197,20 +197,19 @@ async function preloadAlbumIndex() {
   const albums = albumResult.data?.records || []
   await waitForImages(albums.map((album) => getAlbumDiscArtworkUrl(album)))
 
-  const songRequests = albums.map(
-    (album) => () =>
-      loadList(
-        'album-songs',
-        { page: 1, size: ALBUM_LIMIT, albumId: album.id },
-        () =>
-          getSongs({
-            page: 1,
-            size: ALBUM_LIMIT,
-            albumId: album.id,
-          }),
-      ),
-  )
-  await Promise.allSettled(songRequests.map((request) => request()))
+  const firstAlbum = albums[0]
+  if (firstAlbum) {
+    await loadList(
+      'album-songs',
+      { page: 1, size: ALBUM_LIMIT, albumId: firstAlbum.id },
+      () =>
+        getSongs({
+          page: 1,
+          size: ALBUM_LIMIT,
+          albumId: firstAlbum.id,
+        }),
+    )
+  }
 
   return componentReady
 }
