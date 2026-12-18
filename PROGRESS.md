@@ -2,22 +2,40 @@
 
 以下内容是当前最新状态，开新对话时先看这里，再看下方历史记录。
 
-- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS、未完成 GitHub Actions 自动部署和备份恢复验收。
-- **Git 状态**：本地 `main` 与 `origin/main` 一致，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最新提交 `af743fc`（修复 MySQL 容器读取 SQL 的文件权限）；此前为 `5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
+- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线和 GitHub Actions 自动部署验收。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS，也尚未完成数据库备份恢复验收。
+- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `5e26a30`（记录首次服务器上线状态）；此前为 `af743fc`（修复 MySQL 容器读取 SQL 的文件权限）、`5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
 - **服务器**：阿里云轻量应用服务器，西南 1（成都），Ubuntu 24.04，2 vCPU、2 GiB 内存、40 GiB ESSD，公网 IP `8.137.77.127`，到期时间 2027-12-18。已创建 `before-docker` 快照，可回滚到安装前。
 - **服务器资源调整**：已创建并启用 `/swapfile` 2GB Swap，重启后自动挂载；已将 `vm.swappiness` 最终确认并持久化为 `10`。
 - **当前公网地址**：`http://8.137.77.127`。因为尚未购买域名，服务器 `.env` 暂时使用 `SITE_ADDRESS=:80` 和 `CORS_ALLOWED_ORIGINS=http://8.137.77.127`，所以目前是 HTTP 测试地址，不是正式 HTTPS 地址。
-- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。现有服务器运行的是手动部署的镜像标签 `5e07556046604bddd8c728311fd29609276c6982`；最新提交 `af743fc` 只修复 SQL 权限和部署脚本，不改变应用功能。
+- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。GitHub Actions 工作流 #5 已自动把前后端容器切换到提交 `5e26a3041ffcf2dc4db520c22502fd1d27f54fdc` 对应的镜像，服务器 `/opt/jay-foryou/current-image-tag` 与运行容器标签一致。
 - **镜像来源**：后端和网页镜像来自 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-backend` 与 `jay-foryou-web`。国内服务器访问 Docker Hub 会超时，因此 GitHub Actions 已将官方 `mysql:8.0` 同步为 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-mysql:8.0`，正式 Compose 只从 GHCR 拉取 MySQL。
-- **容器状态**：`mysql` 为 healthy，`backend` 为 healthy，`web` 为 running；MySQL 卷为 `jay-foryou-mysql-data`，Caddy 使用 `jay-foryou-caddy-data` 和 `jay-foryou-caddy-config`。
-- **公网验证**：首页返回 HTTP 200；`/api/songs?page=1&size=1` 返回 HTTP 200、总数 176；通过公网 `/api/ai/chat` 发起一次游客测试，约 20 秒返回正常回答“连接成功。我是阿 chou，周杰伦星球的内容向导，目前可帮你查找歌曲、专辑资料或做推荐。”
-- **待完成自动部署**：GitHub Actions 的测试、MySQL 镜像同步和前后端镜像构建已成功；`发布到生产服务器` 仍是 skipped。需要生成专用 SSH 部署密钥、在 GitHub 仓库配置 Secrets（`SERVER_HOST`、`SERVER_PORT`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_KNOWN_HOSTS`）和 Variable（`DEPLOY_ENABLED=true`），再验证一次推送自动更新。
+- **容器状态**：自动部署完成后，`mysql` 为 healthy，`backend` 为 healthy，`web` 为 running；MySQL 卷为 `jay-foryou-mysql-data`，Caddy 使用 `jay-foryou-caddy-data` 和 `jay-foryou-caddy-config`。
+- **公网验证**：自动部署后首页返回 HTTP 200，`/api/songs?page=1&size=1` 返回 HTTP 200；此前已确认总数 176，并通过公网 `/api/ai/chat` 完成游客回答验证。
+- **自动部署配置与验证**：已在 GitHub 仓库配置 5 个 Repository secrets（`SERVER_HOST`、`SERVER_PORT`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_KNOWN_HOSTS`）和 Variable（`DEPLOY_ENABLED=true`）。经修正 `SERVER_KNOWN_HOSTS` 的单行主机指纹和 `SERVER_SSH_KEY` 的完整 7 行私钥后，工作流 #5 重跑成功；测试、镜像构建与上传、部署包上传、服务器镜像切换全部通过。服务器实际镜像标签、网页容器和后端容器均已核对，首页与接口均返回 HTTP 200。
 - **数据与备份**：MySQL 数据位于 Docker 命名卷，更新容器不会删除；每日备份 systemd 定时器已安装，但尚未第一次实际执行和恢复演练。执行位置为 `/var/backups/jay-foryou`，本地备份仍需要定期下载到服务器外。
 - **域名与 HTTPS**：尚未购买域名，也未开始 ICP 备案。后续购买域名并完成备案后，把服务器 `.env` 的 `SITE_ADDRESS` 改为正式域名、`CORS_ALLOWED_ORIGINS` 改为 `https://正式域名`，重启 web 容器，让 Caddy 自动申请证书。
+- **首页背景差异诊断**：线上 `http://8.137.77.127` 的首页背景变成简化版本，不是构建或部署遗漏；纯 HTTP 公网 IP 不是安全上下文，浏览器不提供 `navigator.gpu`，`AeroShards` 因而回退到 Canvas 兼容效果。本地 `http://localhost` 属于安全上下文，所以会使用完整的 WebGPU 效果。已在 Chrome 中把该测试地址临时加入“将不安全来源视为安全”，重启后线上背景恢复为完整 WebGPU 效果，原因得到实际验证。长期应通过正式域名和 HTTPS 解决。
 - **已知未修复问题**：搜索“菊花”仍会因匹配专辑简介而返回整张《依然范特西》；超大页码会返回 HTTP 500；登录用户可绕过游客每分钟 10 次的 AI 限制；专辑页请求数量、首页加载等待和 14 MB 视频性能问题仍在；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。仅两三个人内测可以先上线，但正式公开前应至少修搜索、分页和 AI 全站限额。
 - **安全提醒**：部署过程中曾有多张截图显示过 Coze Token 的部分或完整内容和服务器临时信息；正式公开前建议轮换 Coze Token、JWT 密钥和数据库密码，并同步更新服务器 `/opt/jay-foryou/.env` 后重启 backend。GitHub 仓库当前是公开可读，确认是否接受源码公开。
-- **下一步顺序**：先打开 `http://8.137.77.127` 做真实浏览器注册、登录、内容和阿 chou 验收；然后配置 GitHub Actions 自动发布并执行一次；再执行并恢复一次 MySQL 备份；最后再决定购买域名、备案和修复已知业务缺陷。
-- **下次开局第一句话**：“读取 `PROGRESS.md`，先完成已部署网站的浏览器验收，再配置 GitHub Actions 自动部署并验证备份恢复。”
+- **下一步顺序**：先完成一次真实 MySQL 备份并做恢复演练；随后处理搜索“菊花”、超大页码和 AI 全站限额等已知业务问题；需要正式对外展示时再购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
+- **下次开局第一句话**：“读取 `PROGRESS.md`，先执行并恢复一次 MySQL 备份，再修复已知业务问题。”
+
+## 2026-12-18 查明线上首页背景差异来源：WebGPU 安全上下文
+
+- 用户对比截图确认：部署后的首页显示稀疏、平面的几何碎片背景；本地正确效果显示有景深、模糊与汇聚轨道的完整 WebGPU 碎片背景。
+- 用户随后在 Chrome 的 `chrome://flags/#unsafely-treat-insecure-origin-as-secure` 中临时加入 `http://8.137.77.127`，重启浏览器后访问线上站点，完整 WebGPU 背景恢复，验证了问题确实只由安全上下文差异引起。
+- 为配置 GitHub Actions 自动部署，已生成专用 Ed25519 密钥 `jay_foryou_deploy_ed25519`（无口令，供 Actions 非交互使用）。用户通过阿里云 Workbench 将公钥加入服务器 `/root/.ssh/authorized_keys` 并设置 `600` 权限；本机使用 `IdentitiesOnly=yes` 和该私钥登录 `root@8.137.77.127` 成功，证明部署链路中的 SSH 认证已打通。
+- 配置 GitHub Secrets 和 Variable 后手动运行工作流 #5（提交 `5e26a30`）：测试前后端成功、Docker 镜像构建与上传成功；发布任务进入执行但只在“上传部署包”步骤失败，后续“拉取镜像并切换版本”被跳过。失败日志尚未取得，下一次需让用户打开该任务页面查看 `scp` 输出，或检查 Secret 中私钥与 `known_hosts` 的换行和值是否完整。
+- 跟进日志后定位到两个 Secret 格式问题：`SERVER_KNOWN_HOSTS` 改为与服务器实际 ED25519 主机公钥完全一致的单行文本，`SERVER_SSH_KEY` 重新粘贴为包含首尾标记的完整 7 行私钥。重跑工作流 #5 后所有阶段成功，服务器当前镜像标签为 `5e26a3041ffcf2dc4db520c22502fd1d27f54fdc`；后端、MySQL 健康，网页容器运行，首页与歌曲接口均返回 HTTP 200。GitHub Actions 自动部署至此完成真实验收。
+- 线上地址当前是 `http://8.137.77.127`，属于纯 HTTP 公网 IP，不是浏览器安全上下文；WebGPU 要求安全上下文，因此线上浏览器没有 `navigator.gpu`，`AeroShards.vue` 会显示 `AeroShardsFallback.vue` 的 Canvas 兼容渲染。
+- 本地通常通过 `http://localhost:5173` 访问，`localhost` 被浏览器视为安全上下文，因此能够启动 `aeroShardsEngine.js` 的 WebGPU 原生渲染。
+- 已按 GitHub Actions 使用的生产环境变量重新构建前端，并把产物与线上核对：主 CSS、入口 JavaScript 和字体文件的字节与 SHA-256 均完全一致；因此不是旧版本镜像、资源漏传或 CSS 文件损坏。
+- GitHub Actions 自动部署只负责把相同构建产物送到服务器，不会把纯 HTTP 公网 IP 变成安全上下文，所以不能解决这次背景回退。
+- 临时验收方案：把服务器 80 端口通过 SSH 隧道映射到本机某个端口，再访问 `http://localhost:该端口`，即可在本地浏览器中验证完整 WebGPU 效果；Chrome 的“将不安全来源视为安全”开关只适合个人临时测试，不作为正式方案。
+- 正式方案：购买域名并完成大陆服务器所需的 ICP 备案，把服务器 `.env` 改成正式域名与 `https://` 来源，由 Caddy 自动申请证书；此时所有访客都会位于安全上下文，WebGPU 才会按设计启用。
+- 当前没有修改业务代码；你现在已经知道，同一份前端文件会因为页面所在的安全环境不同而启动不同渲染器，部署成功不等于浏览器能力完全相同。
+- 下一步：执行一次真实 MySQL 备份并做恢复演练；随后处理高优先级业务问题。是否改善不支持 WebGPU 时的兼容效果，另行决定。
+- 下次开局第一句话：读取 `PROGRESS.md`，先执行并恢复一次 MySQL 备份，再修复已知业务问题。
 
 ## 2026-12-18 修复四项界面与缓存改进
 
