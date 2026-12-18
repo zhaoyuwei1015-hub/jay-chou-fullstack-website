@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 用户表：注册登录模块的第一块地基。
 -- 在 DBeaver 里选中 jay_foryou 库，执行本文件即可。
 

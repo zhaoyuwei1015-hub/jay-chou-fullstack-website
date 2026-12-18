@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 书籍表：作品库中的书籍模块。
 -- 在 DBeaver 里选中 jay_foryou 库，执行本文件即可。
 

@@ -307,7 +307,7 @@ function trackNumber(index) {
                 class="songs-index__search-input"
                 clearable
                 aria-label="搜索歌曲"
-                placeholder="歌名、专辑、年份或关键词"
+                placeholder="歌名、专辑或年份"
                 @clear="clearSearch"
               />
               <button type="submit">搜索</button>

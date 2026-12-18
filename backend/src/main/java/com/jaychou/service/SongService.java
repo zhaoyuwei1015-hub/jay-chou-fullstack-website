@@ -105,7 +105,6 @@ public class SongService {
     private boolean matchesKeyword(Album album, String keyword) {
         if (album == null) return false;
         return contains(album.getTitle(), keyword)
-                || contains(album.getDescription(), keyword)
                 || (album.getReleaseDate() != null
                 && String.valueOf(album.getReleaseDate()).contains(keyword));
     }

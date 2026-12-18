@@ -1,3 +1,5 @@
+SET NAMES utf8mb4;
+
 -- 奖项与“为他人创作”模块。
 -- 在 jay_foryou 数据库执行；脚本可重复运行。
 
