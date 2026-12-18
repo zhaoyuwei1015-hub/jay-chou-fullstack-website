@@ -163,9 +163,6 @@ async function prepareHomeAssets() {
     return
   }
 
-  const minimumLoaderTime = new Promise((resolve) => {
-    window.setTimeout(resolve, 1900)
-  })
   const maximumWait = new Promise((resolve) => {
     window.setTimeout(resolve, 6500)
   })
@@ -175,7 +172,6 @@ async function prepareHomeAssets() {
 
   await Promise.race([
     Promise.allSettled([
-      minimumLoaderTime,
       fontReady,
       loadFadeContent(),
       ...coverImages,
