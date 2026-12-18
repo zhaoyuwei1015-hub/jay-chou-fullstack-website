@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@vgpu/wgsl": "0.6.0",
-    "axios": "^1.7.9",
+    "axios": "^1.22.0",
     "element-plus": "2.11.1",
     "gsap": "^3.15.1",
     "pinia": "^2.3.0",
