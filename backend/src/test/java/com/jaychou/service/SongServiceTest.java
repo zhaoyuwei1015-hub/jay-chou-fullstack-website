@@ -82,6 +82,30 @@ class SongServiceTest {
         );
     }
 
+    @Test
+    void keywordSearchWithHugePageReturnsEmptyPageInsteadOfFailing() {
+        SongMapper songMapper = mock(SongMapper.class);
+        AlbumMapper albumMapper = mock(AlbumMapper.class);
+
+        Album album = album(
+                7L,
+                "依然范特西",
+                LocalDate.of(2006, 9, 5),
+                "专辑简介"
+        );
+        Song chrysanthemum = song(1L, "菊花台", 7L);
+
+        when(albumMapper.selectList(any())).thenReturn(List.of(album));
+        when(songMapper.selectList(any())).thenReturn(List.of(chrysanthemum));
+
+        SongService service = new SongService(songMapper, albumMapper);
+        PageResult<Song> result = service.findPage(Long.MAX_VALUE, 50, null, "菊花");
+
+        assertEquals(1, result.getTotal());
+        assertEquals(Long.MAX_VALUE, result.getPage());
+        assertEquals(List.of(), result.getRecords());
+    }
+
     private Album album(Long id, String title, LocalDate releaseDate, String description) {
         Album album = new Album();
         album.setId(id);

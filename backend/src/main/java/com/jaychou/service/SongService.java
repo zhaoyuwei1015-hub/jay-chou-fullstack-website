@@ -86,13 +86,7 @@ public class SongService {
                             || matchesKeyword(albumMap.get(song.getAlbumId()), searchKeyword))
                     .sorted((left, right) -> Long.compare(right.getId(), left.getId()))
                     .toList();
-            long total = matchedSongs.size();
-            int fromIndex = (int) Math.min(total, (safePage - 1) * safeSize);
-            int toIndex = (int) Math.min(total, fromIndex + safeSize);
-            Page<Song> filteredPage = new Page<>(safePage, safeSize);
-            filteredPage.setRecords(matchedSongs.subList(fromIndex, toIndex));
-            filteredPage.setTotal(total);
-            return PageResult.of(filteredPage);
+            return toFilteredPage(matchedSongs, safePage, safeSize);
         }
 
         Page<Song> result = songMapper.selectPage(
@@ -100,6 +94,28 @@ public class SongService {
                 wrapper
         );
         return PageResult.of(result);
+    }
+
+    private PageResult<Song> toFilteredPage(List<Song> matchedSongs, long page, long size) {
+        Page<Song> filteredPage = new Page<>(page, size);
+        filteredPage.setTotal(matchedSongs.size());
+
+        if (matchedSongs.isEmpty()
+                || (page > 1 && page - 1 > Long.MAX_VALUE / size)) {
+            filteredPage.setRecords(List.of());
+            return PageResult.of(filteredPage);
+        }
+
+        long offset = (page - 1) * size;
+        if (offset >= matchedSongs.size()) {
+            filteredPage.setRecords(List.of());
+            return PageResult.of(filteredPage);
+        }
+
+        int fromIndex = (int) offset;
+        int toIndex = (int) Math.min((long) matchedSongs.size(), offset + size);
+        filteredPage.setRecords(matchedSongs.subList(fromIndex, toIndex));
+        return PageResult.of(filteredPage);
     }
 
     private boolean matchesKeyword(Album album, String keyword) {

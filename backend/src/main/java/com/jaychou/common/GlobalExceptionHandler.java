@@ -9,6 +9,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
 @RestControllerAdvice
@@ -30,6 +31,17 @@ public class GlobalExceptionHandler {
     public Result<Void> handleUnreadableBody(HttpMessageNotReadableException e) {
         log.warn("请求体读不出来：{}", e.getMessage());
         return Result.error(40003, "请求体格式不正确，请检查 JSON");
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public Result<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        String parameter = e.getName();
+        log.warn("请求参数类型不正确：{}", parameter);
+        if ("page".equals(parameter) || "size".equals(parameter)) {
+            return Result.error(40004, "分页参数必须是有效范围内的整数");
+        }
+        return Result.error(40004, "参数格式不正确");
     }
 
     @ExceptionHandler(BusinessException.class)
