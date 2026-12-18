@@ -50,7 +50,7 @@ mv -f "$app_dir/compose.yml.new" "$app_dir/compose.yml"
 if [[ ! -d "$app_dir/sql" ]]; then
     cp -R "$incoming/sql" "$app_dir/sql"
     chown -R root:root "$app_dir/sql"
-    chmod -R u=rwX,g=rX,o= "$app_dir/sql"
+    chmod -R u=rwX,g=rX,o=rX "$app_dir/sql"
 fi
 
 compose() {
