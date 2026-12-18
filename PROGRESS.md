@@ -2,12 +2,12 @@
 
 以下内容是当前最新状态，开新对话时先看这里，再看下方历史记录。
 
-- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线、GitHub Actions 自动部署验收、首次真实 MySQL 备份与恢复演练、三项高优先级业务修复，并完成第一项实测有效的性能优化：专辑页请求数从 17 降到 2。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS。
-- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `819a707`（专辑页仅预加载当前专辑曲目）；此前为 `402a71b`（增加 AI 全站与用户级限流）、`39f7b2d`（修复超大页码分页溢出）、`94dc9f7`（修复歌曲搜索与中文种子编码）、`5e26a30`（记录首次服务器上线状态）、`af743fc`（修复 MySQL 容器读取 SQL 的文件权限）、`5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
+- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线、GitHub Actions 自动部署验收、首次真实 MySQL 备份与恢复演练、三项高优先级业务修复，以及两项实测有效的性能优化：专辑页请求数从 17 降到 2，首页 LCP 中位数从 4372 ms 降到 2832 ms。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS。
+- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `18699a3`（移除首页强制启动等待）；此前为 `819a707`（专辑页仅预加载当前专辑曲目）、`402a71b`（增加 AI 全站与用户级限流）、`39f7b2d`（修复超大页码分页溢出）、`94dc9f7`（修复歌曲搜索与中文种子编码）、`5e26a30`（记录首次服务器上线状态）、`af743fc`（修复 MySQL 容器读取 SQL 的文件权限）、`5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
 - **服务器**：阿里云轻量应用服务器，西南 1（成都），Ubuntu 24.04，2 vCPU、2 GiB 内存、40 GiB ESSD，公网 IP `8.137.77.127`，到期时间 2027-12-18。已创建 `before-docker` 快照，可回滚到安装前。
 - **服务器资源调整**：已创建并启用 `/swapfile` 2GB Swap，重启后自动挂载；已将 `vm.swappiness` 最终确认并持久化为 `10`。
 - **当前公网地址**：`http://8.137.77.127`。因为尚未购买域名，服务器 `.env` 暂时使用 `SITE_ADDRESS=:80` 和 `CORS_ALLOWED_ORIGINS=http://8.137.77.127`，所以目前是 HTTP 测试地址，不是正式 HTTPS 地址。
-- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。推送 `819a707` 后，GitHub Actions 工作流 #9 已自动完成测试、构建、发布，服务器 `/opt/jay-foryou/current-image-tag` 和前后端容器均切换到提交 `819a7070af0983db04a09e595814efeb0f9c90a8` 对应的镜像。
+- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。推送 `18699a3` 后，自动部署完成，服务器 `/opt/jay-foryou/current-image-tag` 和前后端容器均切换到提交 `18699a3c91cc0728692bebb14cfdcf6408dca49f` 对应的镜像。
 - **镜像来源**：后端和网页镜像来自 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-backend` 与 `jay-foryou-web`。国内服务器访问 Docker Hub 会超时，因此 GitHub Actions 已将官方 `mysql:8.0` 同步为 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-mysql:8.0`，正式 Compose 只从 GHCR 拉取 MySQL。
 - **容器状态**：自动部署完成后，`mysql` 为 healthy，`backend` 为 healthy，`web` 为 running；MySQL 卷为 `jay-foryou-mysql-data`，Caddy 使用 `jay-foryou-caddy-data` 和 `jay-foryou-caddy-config`。
 - **公网验证**：自动部署后首页返回 HTTP 200，`/api/songs?page=1&size=1` 返回 HTTP 200；此前已确认总数 176，并通过公网 `/api/ai/chat` 完成游客回答验证。
@@ -16,10 +16,23 @@
 - **域名与 HTTPS**：尚未购买域名，也未开始 ICP 备案。后续购买域名并完成备案后，把服务器 `.env` 的 `SITE_ADDRESS` 改为正式域名、`CORS_ALLOWED_ORIGINS` 改为 `https://正式域名`，重启 web 容器，让 Caddy 自动申请证书。
 - **首页背景差异诊断**：线上 `http://8.137.77.127` 的首页背景变成简化版本，不是构建或部署遗漏；纯 HTTP 公网 IP 不是安全上下文，浏览器不提供 `navigator.gpu`，`AeroShards` 因而回退到 Canvas 兼容效果。本地 `http://localhost` 属于安全上下文，所以会使用完整的 WebGPU 效果。已在 Chrome 中把该测试地址临时加入“将不安全来源视为安全”，重启后线上背景恢复为完整 WebGPU 效果，原因得到实际验证。长期应通过正式域名和 HTTPS 解决。
 - **已修复业务问题**：歌曲搜索不再匹配专辑简介，“菊花”只返回《菊花台》；线上内容表的双重编码中文已修复，SQL 初始化脚本已声明 UTF-8；分页已避免溢出并把非法超大数字改为 HTTP 400；AI 已实现游客每 IP 每分钟 10 次、登录用户每账号每分钟 20 次、全站每分钟 60 次的三层限流，后两项可用环境变量调整。
-- **已知未修复问题**：首页加载等待、14 MB 视频性能和首页在纯 HTTP 下回退到 Canvas 背景仍在；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。正式公开前还应购买域名、完成备案并启用 HTTPS。
+- **已知未修复问题**：首页 LCP 已降到 2832 ms，但仍比 2.5 秒“良好”线高约 332 ms；14 MB 视频性能和首页在纯 HTTP 下回退到 Canvas 背景仍在；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。正式公开前还应购买域名、完成备案并启用 HTTPS。
 - **安全提醒**：部署过程中曾有多张截图显示过 Coze Token 的部分或完整内容和服务器临时信息；正式公开前建议轮换 Coze Token、JWT 密钥和数据库密码，并同步更新服务器 `/opt/jay-foryou/.env` 后重启 backend。GitHub 仓库当前是公开可读，确认是否接受源码公开。
-- **下一步顺序**：继续测量并优化首页加载等待与首次内容渲染，再处理 14 MB 视频性能；需要正式对外展示时购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
-- **下次开局第一句话**：“读取 `PROGRESS.md`，继续测量并优化首页加载性能。”
+- **下一步顺序**：继续把首页 LCP 从 2832 ms 降到 2.5 秒以内，再处理 14 MB 视频性能；需要正式对外展示时购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
+- **下次开局第一句话**：“读取 `PROGRESS.md`，继续把首页 LCP 降到 2.5 秒以内。”
+
+## 2026-12-18 将首页 LCP 中位数从 4372 ms 降到 2832 ms
+
+- 使用 Edge 无头浏览器、1440×900 视口、新浏览器上下文冷加载线上首页 3 次：LCP 分别为 4356、4372、4472 ms，中位数 4372 ms；TTFB 约 58～62 ms、FCP 约 324～456 ms，LCP 元素均为首页专辑图片。
+- 资源瀑布显示网络不是主因：字体、16 张封面和脚本都在几百毫秒内下载完成；主要延迟来自 `HomeView.prepareHomeAssets()` 强制设置的 `minimumLoaderTime = 1900 ms`，再加上启动遮罩和主内容 800 ms 淡入。
+- 只删除这项 1.9 秒强制等待；字体、动态内容、全部封面仍通过 `Promise.allSettled` 等待就绪，6.5 秒兜底仍保留，没有用减少素材或跳过初始化换取速度。
+- 相同条件连续复测 3 次：LCP 分别为 2652、2832、2856 ms，中位数 2832 ms；相比基线节省 1540 ms，下降 35.2%。3 次结果的最大值也低于基线最小值，改善明显大于运行波动。
+- 复测时启动遮罩正常退出、`body` 恢复无启动类、歌词文本和 LCP 专辑图片正常显示，没有通过移除功能或隐藏内容获得指标。
+- 前端 `npm.cmd run build` 成功；提交 `18699a3` 后自动部署完成，服务器镜像标签为 `18699a3c91cc0728692bebb14cfdcf6408dca49f`，首页返回 HTTP 200。
+- 本次只做了一个改动，并记录基线、复测结果和保留结论；LCP 仍比 2.5 秒“良好”目标高约 332 ms，下一步继续处理剩余启动遮罩退场或淡入延迟。
+- 当前小步已完成；你现在已经知道，先看瀑布图和本地时间线，才能区分“网络慢”和“代码故意等待”。
+- 下一步：继续把首页 LCP 降到 2.5 秒以内。
+- 下次开局第一句话：读取 `PROGRESS.md`，继续把首页 LCP 降到 2.5 秒以内。
 
 ## 2026-12-18 将专辑页请求数从 17 降到 2
 
