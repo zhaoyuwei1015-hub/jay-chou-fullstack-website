@@ -115,6 +115,14 @@ jobs:
           owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
           echo "prefix=ghcr.io/$owner" >> "$GITHUB_OUTPUT"
 
+      - name: 同步 MySQL 官方镜像到 GitHub Container Registry
+        run: |
+          docker pull mysql:8.0
+          docker tag mysql:8.0 \
+            "${{ steps.image.outputs.prefix }}/jay-foryou-mysql:8.0"
+          docker push \
+            "${{ steps.image.outputs.prefix }}/jay-foryou-mysql:8.0"
+
       - name: 构建并上传后端镜像
         uses: docker/build-push-action@v6
         with:

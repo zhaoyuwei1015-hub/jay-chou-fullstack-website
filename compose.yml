@@ -2,7 +2,7 @@ name: jay-foryou
 
 services:
   mysql:
-    image: mysql:8.0
+    image: ${MYSQL_IMAGE:-mysql:8.0}
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
