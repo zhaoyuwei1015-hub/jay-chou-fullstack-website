@@ -135,12 +135,13 @@ function changePage(page) {
           @retry="loadAwardPage"
         >
           <div class="special-ledger">
-            <RouterLink
+            <button
               v-for="award in awards"
               :key="award.id"
+              type="button"
               class="special-row"
-              :to="{ name: 'award-detail', params: { id: award.id } }"
-              @click.prevent="showDevelopmentNotice"
+              :aria-label="`${award.category}，${award.workTitle || '个人荣誉'}，还在开发中`"
+              @click="showDevelopmentNotice"
             >
               <span class="special-row__year">{{ award.awardYear }}</span>
               <span class="special-row__copy">
@@ -148,8 +149,8 @@ function changePage(page) {
                 <strong>{{ award.category }}</strong>
                 <span>{{ award.workTitle || '个人荣誉' }}</span>
               </span>
-              <span class="special-row__open">查看</span>
-            </RouterLink>
+              <span class="special-row__open">开发中</span>
+            </button>
           </div>
         </ContentState>
 

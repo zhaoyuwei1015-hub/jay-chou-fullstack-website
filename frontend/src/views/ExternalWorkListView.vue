@@ -135,12 +135,13 @@ function changePage(page) {
           @retry="loadWorkPage"
         >
           <div class="special-ledger">
-            <RouterLink
+            <button
               v-for="work in works"
               :key="work.id"
+              type="button"
               class="special-row special-row--work"
-              :to="{ name: 'external-work-detail', params: { id: work.id } }"
-              @click.prevent="showDevelopmentNotice"
+              :aria-label="`${work.title}，${work.artist}，还在开发中`"
+              @click="showDevelopmentNotice"
             >
               <span class="special-row__year">{{ work.releaseYear || '年份待补' }}</span>
               <span class="special-row__copy">
@@ -148,8 +149,8 @@ function changePage(page) {
                 <strong>{{ work.title }}</strong>
                 <span>{{ work.roles }}</span>
               </span>
-              <span class="special-row__open">查看</span>
-            </RouterLink>
+              <span class="special-row__open">开发中</span>
+            </button>
           </div>
         </ContentState>
 

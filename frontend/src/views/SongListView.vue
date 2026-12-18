@@ -407,7 +407,8 @@ function trackNumber(index) {
 .songs-index__search :deep(.el-input__wrapper.is-focus) { box-shadow: 0 0 0 1px rgba(29,29,31,.48) inset; }
 .songs-index__search :deep(.el-input__inner) { font-size: 11px; letter-spacing: 0; }
 .songs-index__search button { min-height: 36px; padding: 0 15px; border: 1px solid #1d1d1f; border-radius: 999px; background: #1d1d1f; color: #fff; font: 500 10px/1 Arial,sans-serif; cursor: pointer; transition: background-color 180ms ease, color 180ms ease; }
-.songs-index__search button:hover,.songs-index__search button:focus-visible { background: transparent; color: #1d1d1f; outline: none; }
+.songs-index__search button:hover { background: transparent; color: #1d1d1f; }
+.songs-index__search button:focus-visible { outline: 2px solid #1d1d1f; outline-offset: 3px; }
 .songs-index__filter { width: 180px; }
 .songs-index__filter :deep(.el-select__wrapper) { min-height: 36px; padding: 0 13px; border-radius: 999px; background: rgba(255,255,255,.72); box-shadow: 0 0 0 1px rgba(29,29,31,.12) inset; }
 .songs-index__filter :deep(.el-select__wrapper.is-focused) { box-shadow: 0 0 0 1px rgba(29,29,31,.48) inset; }

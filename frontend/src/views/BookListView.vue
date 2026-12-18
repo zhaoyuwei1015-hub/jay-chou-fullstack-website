@@ -166,12 +166,10 @@ function showDevelopmentNotice() {
         @retry="loadBookPage"
       >
         <div class="book-grid">
-          <RouterLink
+          <article
             v-for="(book, index) in books"
             :key="book.id"
             class="book-card"
-            :to="{ name: 'book-detail', params: { id: book.id } }"
-            @click.prevent="showDevelopmentNotice"
           >
             <div class="book-cover">
               <img
@@ -191,7 +189,7 @@ function showDevelopmentNotice() {
               <p>{{ formatDate(book.publishDate) }}</p>
               <div class="book-card__title-row">
                 <h3>{{ book.title }}</h3>
-                <span aria-hidden="true">↗</span>
+                <span aria-hidden="true">开发中</span>
               </div>
               <p class="book-card__author">作者 · {{ book.author }}</p>
               <p class="book-card__description">
@@ -199,7 +197,13 @@ function showDevelopmentNotice() {
               </p>
               <span class="book-card__id">SHELF · {{ String(book.id).padStart(3, '0') }}</span>
             </div>
-          </RouterLink>
+            <button
+              type="button"
+              class="book-card__action"
+              :aria-label="`${book.title}，该模块开发中`"
+              @click="showDevelopmentNotice"
+            ></button>
+          </article>
         </div>
       </ContentState>
 

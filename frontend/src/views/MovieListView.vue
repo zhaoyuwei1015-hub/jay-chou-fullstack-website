@@ -181,12 +181,10 @@ function showDevelopmentNotice() {
         @retry="loadMoviePage"
       >
         <div class="movie-grid">
-          <RouterLink
+          <article
             v-for="(movie, index) in movies"
             :key="movie.id"
             class="movie-card"
-            :to="{ name: 'movie-detail', params: { id: movie.id } }"
-            @click.prevent="showDevelopmentNotice"
           >
             <div class="movie-poster">
               <img
@@ -206,7 +204,7 @@ function showDevelopmentNotice() {
               <p class="movie-card__date">{{ formatDate(movie.releaseDate) }}</p>
               <div class="movie-card__title-row">
                 <h3>{{ movie.title }}</h3>
-                <span aria-hidden="true">↗</span>
+                <span aria-hidden="true">开发中</span>
               </div>
               <p class="movie-card__director">导演 · {{ movie.director || '待补充' }}</p>
               <div class="movie-card__footer">
@@ -214,7 +212,13 @@ function showDevelopmentNotice() {
                 <small>NO. {{ String(movie.id).padStart(3, '0') }}</small>
               </div>
             </div>
-          </RouterLink>
+            <button
+              type="button"
+              class="movie-card__action"
+              :aria-label="`${movie.title}，该模块开发中`"
+              @click="showDevelopmentNotice"
+            ></button>
+          </article>
         </div>
       </ContentState>
 

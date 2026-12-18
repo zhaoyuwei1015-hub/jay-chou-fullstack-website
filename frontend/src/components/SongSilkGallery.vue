@@ -2244,6 +2244,61 @@ onBeforeUnmount(() => {
 
 }
 
+@media (max-width: 420px) {
+  .song-silk-gallery__stage::after {
+    position: absolute;
+    z-index: 3;
+    inset: 0;
+    background:
+      linear-gradient(
+        to bottom,
+        rgba(245, 245, 247, 0.98) 0,
+        rgba(245, 245, 247, 0.88) 10%,
+        rgba(245, 245, 247, 0.26) 21%,
+        transparent 31%
+      ),
+      linear-gradient(
+        to top,
+        rgba(245, 245, 247, 0.98) 0,
+        rgba(245, 245, 247, 0.9) 14%,
+        rgba(245, 245, 247, 0.34) 26%,
+        transparent 37%
+      );
+    content: "";
+    pointer-events: none;
+  }
+
+  .song-silk-gallery__wordmark,
+  .song-silk-gallery__left-title,
+  .song-silk-gallery__interaction-hint {
+    color: #1d1d1f;
+    mix-blend-mode: normal;
+    text-shadow: none;
+  }
+
+  .song-silk-gallery__bracket {
+    color: rgba(29, 29, 31, 0.62);
+  }
+
+  .song-silk-gallery__wordmark {
+    top: 78px;
+    right: 18px;
+    max-width: calc(100vw - 36px);
+  }
+
+  .song-silk-gallery__left-title {
+    bottom: 16vh;
+    left: 18px;
+    max-width: calc(100vw - 36px);
+  }
+
+  .song-silk-gallery__interaction-hint {
+    right: 18px;
+    bottom: 7vh;
+    max-width: calc(100vw - 36px);
+  }
+}
+
 @keyframes song-silk-wordmark-scroll {
   to {
     transform: translate3d(-50%, 0, 0);
