@@ -1,4 +1,4 @@
-import sunChildVideoUrl from '../../../媒体素材/albums/videos/sun-child-mv-720.mp4?url'
+import sunChildVideoUrl from '../../../媒体素材/albums/videos/sun-child-mv-1080.mp4?url'
 import { getAlbumStills } from '../utils/albumMedia'
 import { buildVariedSongNote } from './albumSongNotes'
 import { getSongPrompt } from './albumSongPrompts'

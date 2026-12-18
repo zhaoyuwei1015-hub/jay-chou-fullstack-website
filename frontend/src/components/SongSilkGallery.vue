@@ -1,22 +1,19 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import VariableProximity from './home/VariableProximity.vue'
-import atlasImageUrl from '../assets/song-gallery-optimized/song-gallery-atlas.jpg'
 import HoloImagePreview from './HoloImagePreview.vue'
+import { songGalleryImages } from '../utils/galleryImages'
 
-const atlasColumns = 9
-const atlasRows = 5
-const galleryCount = atlasColumns * atlasRows
-const atlasImage = new Image()
-const items = Array.from(
-  { length: galleryCount },
-  (_, index) => ({
-    src: atlasImageUrl,
-    hdSrc: `/song-gallery-hd/${String(index + 1).padStart(2, '0')}.jpg`,
+const items = songGalleryImages.map(
+  ({ index, url }, galleryIndex) => ({
+    src: url,
+    hdSrc: url,
     index,
-    name: `atlas-${index + 1}`,
-    atlasColumn: index % atlasColumns,
-    atlasRow: Math.floor(index / atlasColumns),
+    name: `gallery-${galleryIndex + 1}`,
+    atlasColumns: 1,
+    atlasRows: 1,
+    atlasColumn: 0,
+    atlasRow: 0,
   }),
 )
 
@@ -166,9 +163,6 @@ const cards = items.map((item) => {
 
   return {
     ...item,
-    image: atlasImage,
-    atlasColumns,
-    atlasRows,
     ringAngle: 0,
     ringEnabled: false,
     ringOrder: 0,
@@ -203,6 +197,7 @@ let interactionHint
 let nextCopy
 let pixelRatio = 1
 let animationStartedAt = 0
+let galleryReady = false
 let prefersReducedMotion = false
 let targetProgress = 0
 let visualProgress = 0
@@ -233,33 +228,35 @@ const pageSnapshotSeed = Math.floor(Math.random() * 1_000_000)
 const previewImage = ref(null)
 
 function scheduleFrame() {
-  if (!frame) frame = window.requestAnimationFrame(renderFrame)
+  if (!galleryReady || frame) return
+  frame = window.requestAnimationFrame(renderFrame)
 }
 
-function prepareAtlasCards() {
-  const cellWidth = atlasImage.naturalWidth / atlasColumns
-  const cellHeight = atlasImage.naturalHeight / atlasRows
+function prepareGalleryCards(onReady) {
+  let remainingImages = 0
+
+  function handleImageReady() {
+    remainingImages -= 1
+    if (remainingImages === 0) {
+      onReady()
+    }
+  }
+
   cards.forEach((card) => {
-    const sprite = document.createElement('canvas')
-    sprite.width = cellWidth
-    sprite.height = cellHeight
-    const spriteContext = sprite.getContext('2d')
-    spriteContext.drawImage(
-      atlasImage,
-      card.atlasColumn * cellWidth,
-      card.atlasRow * cellHeight,
-      cellWidth,
-      cellHeight,
-      0,
-      0,
-      cellWidth,
-      cellHeight,
-    )
-    card.image = sprite
-    card.atlasColumns = 1
-    card.atlasRows = 1
-    card.atlasColumn = 0
-    card.atlasRow = 0
+    if (card.imageRequested) {
+      return
+    }
+
+    card.imageRequested = true
+    remainingImages += 1
+    const image = new Image()
+    image.decoding = 'async'
+    image.onload = () => {
+      card.image = image
+      handleImageReady()
+    }
+    image.onerror = handleImageReady
+    image.src = card.src
   })
 }
 
@@ -1751,6 +1748,7 @@ onMounted(() => {
   nextCopy = stage.querySelector('.song-silk-gallery__next-copy')
   prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   animationStartedAt = performance.now()
+  galleryReady = false
 
   if (canvas.transferControlToOffscreen) {
     const offscreen = canvas.transferControlToOffscreen()
@@ -1758,10 +1756,22 @@ onMounted(() => {
       new URL('../workers/song-gallery.worker.js', import.meta.url),
       { type: 'module' },
     )
+    galleryWorker.onmessage = (event) => {
+      if (event.data?.type !== 'gallery-ready' || galleryReady) {
+        return
+      }
+
+      galleryReady = true
+      animationStartedAt = performance.now()
+      scheduleFrame()
+    }
     galleryWorker.postMessage({
       type: 'init',
       canvas: offscreen,
-      atlasSrc: atlasImageUrl,
+      imageSources: cards.map((card) => ({
+        index: card.index,
+        src: card.src,
+      })),
       ambientCount,
       ringCount,
       ambientCycleDuration,
@@ -1770,10 +1780,6 @@ onMounted(() => {
       wallCount,
       cards: cards.map((card) => ({
         index: card.index,
-        atlasColumns: card.atlasColumns,
-        atlasRows: card.atlasRows,
-        atlasColumn: card.atlasColumn,
-        atlasRow: card.atlasRow,
         ringAngle: card.ringAngle,
         ringOrder: card.ringOrder,
         ringEnabled: card.ringEnabled,
@@ -1803,12 +1809,11 @@ onMounted(() => {
 
   resizeCanvas()
   if (!galleryWorker) {
-    atlasImage.decoding = 'async'
-    atlasImage.onload = () => {
-      prepareAtlasCards()
+    prepareGalleryCards(() => {
+      galleryReady = true
+      animationStartedAt = performance.now()
       scheduleFrame()
-    }
-    atlasImage.src = atlasImageUrl
+    })
   }
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('wheel', handleWheel, { passive: false })
@@ -1819,7 +1824,6 @@ onMounted(() => {
   canvas.addEventListener('pointerup', handlePointerUp)
   canvas.addEventListener('pointercancel', handlePointerLeave)
   canvas.addEventListener('pointerleave', handlePointerLeave)
-  scheduleFrame()
 })
 
 onBeforeUnmount(() => {

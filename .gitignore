@@ -33,9 +33,6 @@ deploy/**/*.env
 *.key
 *.sql.gz
 
-# ---------- 本地大型原始素材 ----------
-媒体素材/albums/高清图片/
-
 # ---------- 系统 ----------
 Thumbs.db
 Desktop.ini

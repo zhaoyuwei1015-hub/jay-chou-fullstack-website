@@ -1,11 +1,6 @@
-const ALBUM_STILL_COUNT = 45
-const ALBUM_STILLS = Array.from(
-  { length: ALBUM_STILL_COUNT },
-  (_, index) => ({
-    index,
-    url: `/song-gallery-hd/${String(index + 1).padStart(2, '0')}.jpg`,
-  }),
-)
+import { songGalleryImages } from './galleryImages'
+
+const ALBUM_STILL_COUNT = songGalleryImages.length
 
 function hashText(value) {
   return Array.from(String(value || '')).reduce(
@@ -27,7 +22,7 @@ export function getAlbumStills(title, count = 6) {
     if (used.has(index)) continue
     used.add(index)
     selected.push({
-      ...ALBUM_STILLS[index],
+      ...songGalleryImages[index],
       slot: selected.length,
       alt: `《${title}》影像画面 ${selected.length + 1}`,
     })
@@ -37,7 +32,7 @@ export function getAlbumStills(title, count = 6) {
     if (used.has(index)) continue
     used.add(index)
     selected.push({
-      ...ALBUM_STILLS[index],
+      ...songGalleryImages[index],
       slot: selected.length,
       alt: `《${title}》影像画面 ${selected.length + 1}`,
     })

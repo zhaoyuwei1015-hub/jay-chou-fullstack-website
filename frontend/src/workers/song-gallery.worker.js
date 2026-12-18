@@ -54,6 +54,7 @@ const ringCardRenderWidth = 288
 const ringCardRenderHeight = 288
 const ringCardFaceScaleX = ringCardRenderWidth / ringCardSpriteWidth
 const ringCardFaceScaleY = ringCardRenderHeight / ringCardSpriteHeight
+const maximumDisplayBitmapSize = 1024
 
 function clamp(value, minimum = 0, maximum = 1) {
   return Math.min(maximum, Math.max(minimum, value))
@@ -109,39 +110,69 @@ function ambientCardSize(width, mobile) {
     : clamp(width * 0.108, 148, 176)
 }
 
-async function loadAtlas(src) {
+async function loadCardImage({ index, src }) {
+  const card = cards.find((item) => item.index === index)
+  if (!card) {
+    return
+  }
+
   try {
     const response = await fetch(src)
-    if (!response.ok) return
-    const blob = await response.blob()
-    const bitmap = await createImageBitmap(blob)
-    const cellWidth = bitmap.width / 9
-    const cellHeight = bitmap.height / 5
+    if (!response.ok) {
+      return
+    }
 
-    cards.forEach((card) => {
-      const sprite = new OffscreenCanvas(cellWidth, cellHeight)
-      const spriteContext = sprite.getContext('2d')
-      spriteContext.drawImage(
-        bitmap,
-        card.atlasColumn * cellWidth,
-        card.atlasRow * cellHeight,
-        cellWidth,
-        cellHeight,
-        0,
-        0,
-        cellWidth,
-        cellHeight,
-      )
-      card.image = sprite
-      card.atlasColumns = 1
-      card.atlasRows = 1
-      card.atlasColumn = 0
-      card.atlasRow = 0
-    })
-    bitmap.close()
+    const blob = await response.blob()
+    const source = await createImageBitmap(blob)
+    const largestEdge = Math.max(source.width, source.height)
+    const scale = Math.min(1, maximumDisplayBitmapSize / largestEdge)
+    const displayBitmap = scale < 1
+      ? await createImageBitmap(blob, {
+          resizeWidth: Math.max(1, Math.round(source.width * scale)),
+          resizeHeight: Math.max(1, Math.round(source.height * scale)),
+          resizeQuality: 'high',
+        })
+      : source
+
+    if (displayBitmap !== source) {
+      source.close()
+    }
+
+    card.image = displayBitmap
   } catch {
-    // 图集加载失败时保留纸白背景，页面其他部分仍可正常使用。
+    // 单张原图加载失败时保留纸白背景，页面其他部分仍可正常使用。
   }
+}
+
+async function loadCardImages(imageSources) {
+  const cardsByIndex = new Map(cards.map((card) => [card.index, card]))
+  const orderedSources = [...imageSources].sort(
+    (left, right) =>
+      (cardsByIndex.get(left.index)?.ambientOrder ?? left.index) -
+      (cardsByIndex.get(right.index)?.ambientOrder ?? right.index),
+  )
+  let nextSource = 0
+  const loaderCount = Math.min(4, orderedSources.length)
+  const readyTarget = Math.min(4, orderedSources.length)
+  let completedCount = 0
+  let readySent = false
+
+  async function loadNext() {
+    while (nextSource < orderedSources.length) {
+      const source = orderedSources[nextSource]
+      nextSource += 1
+      await loadCardImage(source)
+      completedCount += 1
+      if (!readySent && completedCount >= readyTarget) {
+        readySent = true
+        self.postMessage({ type: 'gallery-ready' })
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: loaderCount }, () => loadNext()),
+  )
 }
 
 function applyRingSelection(selection) {
@@ -1676,14 +1707,20 @@ self.onmessage = (event) => {
     context = canvas.getContext('2d', { alpha: true, desynchronized: true })
     context.imageSmoothingEnabled = true
     context.imageSmoothingQuality = 'high'
-    cards = message.cards
+    cards = message.cards.map((card) => ({
+      ...card,
+      atlasColumns: card.atlasColumns ?? 1,
+      atlasRows: card.atlasRows ?? 1,
+      atlasColumn: card.atlasColumn ?? 0,
+      atlasRow: card.atlasRow ?? 0,
+    }))
     ambientCount = Math.max(1, message.ambientCount)
     ringCount = Math.max(1, message.ringCount)
     ambientCycleDuration = Math.max(0.1, message.ambientCycleDuration)
     ambientEmissionInterval = Math.max(0.01, message.ambientEmissionInterval)
     ambientFirstCycleEnd = Math.max(0, message.ambientFirstCycleEnd)
     wallCount = Math.max(1, message.wallCount)
-    void loadAtlas(message.atlasSrc)
+    void loadCardImages(message.imageSources)
   } else if (message.type === 'ring-selection') {
     applyRingSelection(message)
   } else if (message.type === 'ring-clear') {
