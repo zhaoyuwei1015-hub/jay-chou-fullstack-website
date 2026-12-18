@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import ContentPagination from '../components/ContentPagination.vue'
 import ContentState from '../components/ContentState.vue'
@@ -266,6 +267,14 @@ function formatDuration(seconds) {
 function trackNumber(index) {
   return String((pagination.value.page - 1) * pagination.value.size + index + 1).padStart(2, '0')
 }
+
+function showUnderConstruction() {
+  ElMessage({
+    message: '正在建设中，敬请期待。',
+    type: 'info',
+    grouping: true,
+  })
+}
 </script>
 
 <template>
@@ -364,18 +373,19 @@ function trackNumber(index) {
           @retry="loadSongPage"
         >
           <div class="songs-index__list">
-            <RouterLink
+            <button
               v-for="(song, index) in songs"
               :key="song.id"
+              type="button"
               class="song-index-row"
-              :to="{ name: 'song-detail', params: { id: song.id } }"
+              @click="showUnderConstruction"
             >
               <span class="song-index-row__number">{{ trackNumber(index) }}</span>
               <span class="song-index-row__title">{{ song.title }}</span>
               <span class="song-index-row__album">{{ albumTitle(song.albumId) }}</span>
               <span class="song-index-row__duration">{{ formatDuration(song.durationSeconds) }}</span>
               <span class="song-index-row__arrow" aria-hidden="true">↗</span>
-            </RouterLink>
+            </button>
           </div>
         </ContentState>
 
@@ -418,7 +428,7 @@ function trackNumber(index) {
 .songs-index__current { min-height: 18px; margin: 22px 0 10px; color: #77777c; font-size: 12px; }
 .songs-index__notice { color: #9d3128; font-size: 12px; }
 .songs-index__list { border-top: 1px solid rgba(29,29,31,.12); }
-.song-index-row { display: grid; grid-template-columns: 52px minmax(0,1fr) minmax(160px, .45fr) 58px 18px; gap: 16px; align-items: center; min-height: 54px; border-bottom: 1px solid rgba(29,29,31,.1); color: inherit; text-decoration: none; transition: padding 180ms ease, background-color 180ms ease; }
+.song-index-row { display: grid; grid-template-columns: 52px minmax(0,1fr) minmax(160px, .45fr) 58px 18px; width: 100%; gap: 16px; align-items: center; min-height: 54px; padding: 0; border: 0; border-bottom: 1px solid rgba(29,29,31,.1); appearance: none; background: transparent; color: inherit; font: inherit; text-align: left; text-decoration: none; cursor: pointer; transition: padding 180ms ease, background-color 180ms ease; }
 .song-index-row:hover,.song-index-row:focus-visible { padding-inline: 12px; background: #fff; }
 .song-index-row__number,.song-index-row__album,.song-index-row__duration { color: #77777c; font: 500 11px/1.2 Arial,sans-serif; font-variant-numeric: tabular-nums; }
 .song-index-row__title { overflow: hidden; font-size: clamp(16px, 1.4vw, 20px); line-height: 1.2; letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; }

@@ -8,6 +8,7 @@ import {
   watch,
 } from 'vue'
 import { useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import AlbumDetailNav from '../components/AlbumDetailNav.vue'
 import { getAlbum } from '../api/albums'
@@ -457,6 +458,14 @@ function trackNumber(index) {
   return String(index + 1).padStart(2, '0')
 }
 
+function showUnderConstruction() {
+  ElMessage({
+    message: '正在建设中，敬请期待。',
+    type: 'info',
+    grouping: true,
+  })
+}
+
 onMounted(() => {
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   window.addEventListener('scroll', handleScroll, { passive: true })
@@ -713,9 +722,9 @@ onBeforeUnmount(() => {
                 <blockquote v-if="song.lyric">
                   {{ song.lyric }}
                 </blockquote>
-                <RouterLink :to="{ name: 'song-detail', params: { id: song.id } }">
+                <button type="button" @click="showUnderConstruction">
                   打开歌曲档案
-                </RouterLink>
+                </button>
               </div>
               <div class="album-track__note">
                 <span>TRACK NOTE</span>
@@ -1705,7 +1714,7 @@ onBeforeUnmount(() => {
   line-height: 1.55;
 }
 
-.album-track__title a {
+.album-track__title button {
   display: inline-flex;
   min-height: 34px;
   align-items: center;
@@ -1713,15 +1722,19 @@ onBeforeUnmount(() => {
   padding: 0 14px;
   border: 1px solid var(--ink);
   border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
   font-size: 9px;
+  font-family: inherit;
   transition:
     background 180ms ease,
     color 180ms ease,
     transform 220ms ease;
 }
 
-.album-track__title a:hover,
-.album-track__title a:focus-visible {
+.album-track__title button:hover,
+.album-track__title button:focus-visible {
   background: var(--ink);
   color: var(--paper);
   outline: none;

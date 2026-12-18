@@ -430,7 +430,7 @@ function buildPlaceholderMedia(album, title, coverUrl) {
     frameLabel: catalog?.label || 'ALBUM VISUAL',
     navPrompt: `《${title}》的影像位先留在这里，往下看看专辑档案`,
     placeholderTitle: 'MV 影像位已预留',
-    placeholderNote: `等《${title}》的视频素材到位后，这里会直接接入循环影像，不需要重做页面结构。`,
+    placeholderNote: '当前专辑mv模块素材还在搜集，目前仅太阳之子专辑模块有mv素材。',
   }
 }
 

@@ -11,16 +11,13 @@ import { lyricAlbums } from '../data/homeLyrics'
 import { useAuthStore } from '../stores/auth'
 import { albumCoverUrls } from '../utils/albumCovers'
 
-const loadAeroShards = () => import('../components/home/AeroShards.vue')
 const loadFadeContent = () => import('../components/FadeContent.vue')
-const AeroShards = defineAsyncComponent(loadAeroShards)
 const FadeContent = defineAsyncComponent(loadFadeContent)
 const authStore = useAuthStore()
 const introSection = ref(null)
 const journeySection = ref(null)
 const menuRef = ref(null)
 const journeyButtonVisible = ref(false)
-const worldRendererMounted = ref(false)
 const isScrolling = ref(false)
 const viewportWidth = ref(1440)
 const homeReady = ref(false)
@@ -30,9 +27,6 @@ let revealTimer = null
 let menuTimer = null
 let menuAssistantTimer = null
 let scrollTimer = null
-let preloadHandle = null
-let worldPrepareTimer = null
-let worldPrepareHandle = null
 let hasAutoOpenedMenu = false
 let isUnmounted = false
 let intersectionObserver = null
@@ -220,11 +214,6 @@ function activateHome() {
     intersectionObserver.observe(journeySection.value)
   }
 
-  if ('requestIdleCallback' in window) {
-    preloadHandle = window.requestIdleCallback(preloadWorldRenderer, { timeout: 2200 })
-  } else {
-    preloadHandle = window.setTimeout(preloadWorldRenderer, 1400)
-  }
 }
 
 async function revealHome() {
@@ -236,7 +225,6 @@ async function revealHome() {
   if (returnToJourney) {
     homeReady.value = true
     await nextTick()
-    mountWorldRenderer()
     scrollHomeToJourney()
     activateHome()
     window.dispatchEvent(new CustomEvent('jay:boot-ready'))
@@ -279,39 +267,7 @@ async function revealHome() {
   activateHome()
 }
 
-function mountWorldRenderer() {
-  worldRendererMounted.value = true
-}
-
-function preloadWorldRenderer() {
-  loadAeroShards()
-    .then(() => {
-      if (isUnmounted || worldRendererMounted.value) {
-        return
-      }
-
-      worldPrepareTimer = window.setTimeout(() => {
-        if (isUnmounted) {
-          return
-        }
-
-        if ('requestIdleCallback' in window) {
-          worldPrepareHandle = window.requestIdleCallback(mountWorldRenderer, { timeout: 1200 })
-        } else {
-          mountWorldRenderer()
-        }
-      }, 1600)
-    })
-    .catch(() => {
-      // 真正的加载失败会在组件挂载时由 AeroShards 自己处理。
-    })
-}
-
 function handlePageScroll() {
-  if (!worldRendererMounted.value && window.scrollY > Math.min(160, window.innerHeight * 0.12)) {
-    mountWorldRenderer()
-  }
-
   const worldTop = journeySection.value?.offsetTop
   if (Number.isFinite(worldTop)) {
     const inWorld = worldTop <= window.scrollY + window.innerHeight * 0.44
@@ -378,7 +334,6 @@ function scrollHomeToJourney() {
 function startJourney() {
   const prefersReducedMotion = motionQuery?.matches
 
-  mountWorldRenderer()
   publishAssistantStage('world')
   journeySection.value?.scrollIntoView({
     behavior: prefersReducedMotion ? 'auto' : 'smooth',
@@ -403,15 +358,6 @@ onBeforeUnmount(() => {
   window.clearTimeout(menuTimer)
   window.clearTimeout(menuAssistantTimer)
   window.clearTimeout(scrollTimer)
-  window.clearTimeout(worldPrepareTimer)
-  if ('cancelIdleCallback' in window) {
-    window.cancelIdleCallback(worldPrepareHandle)
-  }
-  if ('cancelIdleCallback' in window) {
-    window.cancelIdleCallback(preloadHandle)
-  } else {
-    window.clearTimeout(preloadHandle)
-  }
   intersectionObserver?.disconnect()
 })
 </script>
@@ -464,24 +410,12 @@ onBeforeUnmount(() => {
         class="journey-world"
         aria-labelledby="journey-world-title"
       >
-        <AeroShards
-          v-if="worldRendererMounted"
-          shard-color="#896ABD"
-          accent-color="#A855F7"
-          placement="full"
-          material="glass"
-          markers="plus"
-          :count="isCompact ? 800 : 1300"
-          :depth-of-field="0.75"
-          :vignette="0.3"
-          :dpr="isCompact ? 1.2 : 1.5"
-          mouse-interaction
-          pulse-on-click
-          hold-to-gather
-        />
-        <div v-else class="journey-world__atmosphere" aria-hidden="true"></div>
+        <div class="journey-world__atmosphere" aria-hidden="true"></div>
 
         <div class="journey-world__copy">
+          <p class="journey-world__notice">
+            由于 WebGPU 受浏览器安全限制，当前背景特效暂时无法显示。等域名购买并配置好后即可恢复。
+          </p>
           <h2 id="journey-world-title">
             <VariableProximity
               class="journey-world__lead"
@@ -663,6 +597,15 @@ onBeforeUnmount(() => {
   z-index: 5;
   width: min(680px, 58vw);
   transform: translateY(-50%);
+}
+
+.journey-world__notice {
+  max-width: 620px;
+  margin: 0 0 22px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: clamp(13px, 1.1vw, 16px);
+  line-height: 1.75;
+  letter-spacing: 0.02em;
 }
 
 .journey-world h2 {
