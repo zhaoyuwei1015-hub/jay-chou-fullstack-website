@@ -34,15 +34,15 @@ const ringStyle = Object.freeze({
 })
 const wallStyle = Object.freeze({
   desktopColumns: 5,
-  mobileColumns: 3,
+  mobileColumns: 5,
   desktopGap: 24,
-  mobileGap: 10,
+  mobileGap: 8,
   desktopWidthFactor: 0.085,
-  mobileWidthFactor: 0.22,
+  mobileWidthFactor: 0.17,
   minDesktopWidth: 112,
   maxDesktopWidth: 128,
-  minMobileWidth: 72,
-  maxMobileWidth: 92,
+  minMobileWidth: 52,
+  maxMobileWidth: 72,
   aspectRatio: 1.38,
   rotation: -5,
 })
@@ -130,15 +130,17 @@ function ambientInitialDelay(order, index) {
 }
 
 function galleryCardSize(width, mobile) {
-  const wallColumns = mobile ? 3 : 5
-  const wallGap = mobile ? 6 : 18
-  const wallBoundary = width * (mobile ? 0.58 : 0.54)
+  const wallColumns = mobile
+    ? wallStyle.mobileColumns
+    : wallStyle.desktopColumns
+  const wallGap = mobile ? wallStyle.mobileGap : wallStyle.desktopGap
+  const wallBoundary = width * (mobile ? 0.96 : 0.94)
   const wallFitSize =
     (wallBoundary - (wallColumns - 1) * wallGap) / wallColumns
   return Math.min(
     wallFitSize,
-    mobile ? 70 : 136,
-    width * (mobile ? 0.17 : 0.094),
+    mobile ? wallStyle.maxMobileWidth : 136,
+    width * (mobile ? wallStyle.mobileWidthFactor : 0.094),
   )
 }
 
@@ -753,7 +755,7 @@ function cardPosition(card, progress, time, width, height, mobile) {
       : smootherstep((finalTravel - 0.08) / 0.34)
   const wallAreaWidth = width * (mobile ? 0.99 : 0.54)
   const wallCenterX = wallAreaWidth * 0.5
-  const wallCenterY = height * 0.54
+  const wallCenterY = height * (mobile ? 0.42 : 0.54)
   const wallX =
     wallCenterX +
     wallColumnOffset * wallGridCos -
@@ -2284,12 +2286,14 @@ onBeforeUnmount(() => {
   }
 
   .song-silk-gallery__next-copy {
+    color: #1d1d1f;
     top: auto;
     right: 20px;
+    left: 20px;
     bottom: 10vh;
-    width: min(70vw, 300px);
-    padding-left: 24px;
-    text-align: right;
+    width: auto;
+    padding-left: 0;
+    text-align: left;
   }
 
   .song-silk-gallery__next-copy::before {
@@ -2298,13 +2302,14 @@ onBeforeUnmount(() => {
 
   .song-silk-gallery__next-copy strong {
     margin: 18px 0 22px;
-    font-size: clamp(30px, 7.8vw, 42px);
+    font-size: clamp(34px, 9.4vw, 46px);
     line-height: 0.96;
   }
 
   .song-silk-gallery__next-copy p {
-    margin-left: auto;
-    font-size: 11px;
+    max-width: 310px;
+    margin-left: 0;
+    font-size: 12px;
     line-height: 1.55;
   }
 
@@ -2322,13 +2327,6 @@ onBeforeUnmount(() => {
         rgba(245, 245, 247, 0.88) 10%,
         rgba(245, 245, 247, 0.26) 21%,
         transparent 31%
-      ),
-      linear-gradient(
-        to top,
-        rgba(245, 245, 247, 0.98) 0,
-        rgba(245, 245, 247, 0.9) 14%,
-        rgba(245, 245, 247, 0.34) 26%,
-        transparent 37%
       );
     content: "";
     pointer-events: none;

@@ -34,15 +34,15 @@ const ringStyle = Object.freeze({
 })
 const wallStyle = Object.freeze({
   desktopColumns: 5,
-  mobileColumns: 3,
+  mobileColumns: 5,
   desktopGap: 24,
-  mobileGap: 10,
+  mobileGap: 8,
   desktopWidthFactor: 0.085,
-  mobileWidthFactor: 0.22,
+  mobileWidthFactor: 0.17,
   minDesktopWidth: 112,
   maxDesktopWidth: 128,
-  minMobileWidth: 72,
-  maxMobileWidth: 92,
+  minMobileWidth: 52,
+  maxMobileWidth: 72,
   aspectRatio: 1.38,
   rotation: -5,
 })
@@ -99,8 +99,8 @@ function galleryCardSize(width, mobile) {
     (wallBoundary - (wallColumns - 1) * wallGap) / wallColumns
   return Math.min(
     wallFitSize,
-    mobile ? 70 : 136,
-    width * (mobile ? 0.17 : 0.094),
+    mobile ? wallStyle.maxMobileWidth : 136,
+    width * (mobile ? wallStyle.mobileWidthFactor : 0.094),
   )
 }
 
@@ -521,7 +521,7 @@ function layoutCard(card, progress, time, width, height, mobile, ringRelease) {
       : smootherstep((finalTravel - 0.08) / 0.34)
   const wallAreaWidth = width * (mobile ? 0.99 : 0.54)
   const wallCenterX = wallAreaWidth * 0.5
-  const wallCenterY = height * 0.54
+  const wallCenterY = height * (mobile ? 0.42 : 0.54)
   const wallX =
     wallCenterX +
     wallColumnOffset * wallGridCos -
