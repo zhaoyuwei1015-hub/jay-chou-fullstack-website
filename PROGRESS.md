@@ -2,12 +2,12 @@
 
 以下内容是当前最新状态，开新对话时先看这里，再看下方历史记录。
 
-- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线、GitHub Actions 自动部署验收、首次真实 MySQL 备份与恢复演练，并完成第一项高优先级业务修复：歌曲搜索范围和中文内容导入编码。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS。
-- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `94dc9f7`（修复歌曲搜索与中文种子编码）；此前为 `5e26a30`（记录首次服务器上线状态）、`af743fc`（修复 MySQL 容器读取 SQL 的文件权限）、`5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
+- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线、GitHub Actions 自动部署验收、首次真实 MySQL 备份与恢复演练，并完成前两项高优先级业务修复：歌曲搜索与中文导入编码、超大页码分页异常。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS。
+- **Git 状态**：当前分支 `main`，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最近一次自动部署的业务代码提交为 `39f7b2d`（修复超大页码分页溢出）；此前为 `94dc9f7`（修复歌曲搜索与中文种子编码）、`5e26a30`（记录首次服务器上线状态）、`af743fc`（修复 MySQL 容器读取 SQL 的文件权限）、`5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
 - **服务器**：阿里云轻量应用服务器，西南 1（成都），Ubuntu 24.04，2 vCPU、2 GiB 内存、40 GiB ESSD，公网 IP `8.137.77.127`，到期时间 2027-12-18。已创建 `before-docker` 快照，可回滚到安装前。
 - **服务器资源调整**：已创建并启用 `/swapfile` 2GB Swap，重启后自动挂载；已将 `vm.swappiness` 最终确认并持久化为 `10`。
 - **当前公网地址**：`http://8.137.77.127`。因为尚未购买域名，服务器 `.env` 暂时使用 `SITE_ADDRESS=:80` 和 `CORS_ALLOWED_ORIGINS=http://8.137.77.127`，所以目前是 HTTP 测试地址，不是正式 HTTPS 地址。
-- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。推送 `94dc9f7` 后，GitHub Actions 工作流 #6 已自动完成测试、构建、发布，服务器 `/opt/jay-foryou/current-image-tag` 和前后端容器均切换到提交 `94dc9f7cc98815fc58891ef1d5788069d2682f76` 对应的镜像。
+- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。推送 `39f7b2d` 后，GitHub Actions 工作流 #7 已自动完成测试、构建、发布，服务器 `/opt/jay-foryou/current-image-tag` 和前后端容器均切换到提交 `39f7b2d54ce60410a0ea37195522023ea9b5ab75` 对应的镜像。
 - **镜像来源**：后端和网页镜像来自 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-backend` 与 `jay-foryou-web`。国内服务器访问 Docker Hub 会超时，因此 GitHub Actions 已将官方 `mysql:8.0` 同步为 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-mysql:8.0`，正式 Compose 只从 GHCR 拉取 MySQL。
 - **容器状态**：自动部署完成后，`mysql` 为 healthy，`backend` 为 healthy，`web` 为 running；MySQL 卷为 `jay-foryou-mysql-data`，Caddy 使用 `jay-foryou-caddy-data` 和 `jay-foryou-caddy-config`。
 - **公网验证**：自动部署后首页返回 HTTP 200，`/api/songs?page=1&size=1` 返回 HTTP 200；此前已确认总数 176，并通过公网 `/api/ai/chat` 完成游客回答验证。
@@ -15,11 +15,23 @@
 - **数据与备份**：MySQL 数据位于 Docker 命名卷，更新容器不会删除。每日备份定时器已启用，约在次日 03:37 首次自动执行，文件写入 `/var/backups/jay-foryou` 并保留 14 天。首次恢复演练发现旧种子数据中的中文为双重编码；修复后重新生成健康备份 `jay_foryou-20261218-195045.sql.gz`，已恢复至临时库并通过行数与中文文本抽查，随后删除临时库。健康备份已下载到 `D:\Codex\outputs\2026-12-18-数据库备份恢复\`，SHA-256 与服务器一致；修复前旧备份仅作为回滚点保留。
 - **域名与 HTTPS**：尚未购买域名，也未开始 ICP 备案。后续购买域名并完成备案后，把服务器 `.env` 的 `SITE_ADDRESS` 改为正式域名、`CORS_ALLOWED_ORIGINS` 改为 `https://正式域名`，重启 web 容器，让 Caddy 自动申请证书。
 - **首页背景差异诊断**：线上 `http://8.137.77.127` 的首页背景变成简化版本，不是构建或部署遗漏；纯 HTTP 公网 IP 不是安全上下文，浏览器不提供 `navigator.gpu`，`AeroShards` 因而回退到 Canvas 兼容效果。本地 `http://localhost` 属于安全上下文，所以会使用完整的 WebGPU 效果。已在 Chrome 中把该测试地址临时加入“将不安全来源视为安全”，重启后线上背景恢复为完整 WebGPU 效果，原因得到实际验证。长期应通过正式域名和 HTTPS 解决。
-- **已修复业务问题**：歌曲搜索不再匹配专辑简介，“菊花”只返回《菊花台》，按专辑名和发行年份搜索保持有效；线上 6 张内容表中的双重编码中文已在事务中修复，全部 SQL 初始化脚本首行加入 `SET NAMES utf8mb4;`，新建临时库已用错误客户端字符集验证仍能正确保存中文。
-- **已知未修复问题**：超大页码会返回 HTTP 500；登录用户可绕过游客每分钟 10 次的 AI 限制；专辑页请求数量、首页加载等待和 14 MB 视频性能问题仍在；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。仅两三个人内测可以先上线，但正式公开前应至少修分页和 AI 全站限额。
+- **已修复业务问题**：歌曲搜索不再匹配专辑简介，“菊花”只返回《菊花台》，按专辑名和发行年份搜索保持有效；线上 6 张内容表中的双重编码中文已在事务中修复，全部 SQL 初始化脚本首行加入 `SET NAMES utf8mb4;`；分页已避免关键词切片乘法溢出，超过 Java 长整数范围的页码或大小改为返回 HTTP 400。
+- **已知未修复问题**：登录用户可绕过游客每分钟 10 次的 AI 限制；专辑页请求数量、首页加载等待和 14 MB 视频性能问题仍在；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。仅两三个人内测可以先上线，但正式公开前应至少修 AI 全站限额。
 - **安全提醒**：部署过程中曾有多张截图显示过 Coze Token 的部分或完整内容和服务器临时信息；正式公开前建议轮换 Coze Token、JWT 密钥和数据库密码，并同步更新服务器 `/opt/jay-foryou/.env` 后重启 backend。GitHub 仓库当前是公开可读，确认是否接受源码公开。
-- **下一步顺序**：修复超大页码返回 HTTP 500，再处理 AI 全站限额；需要正式对外展示时再购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
-- **下次开局第一句话**：“读取 `PROGRESS.md`，开始修复超大页码返回 HTTP 500 的问题。”
+- **下一步顺序**：修复 AI 全站限额；需要正式对外展示时再购买域名、完成备案并启用 HTTPS，从而让访问者进入安全上下文并启用完整 WebGPU 背景。
+- **下次开局第一句话**：“读取 `PROGRESS.md`，开始修复 AI 全站限额问题。”
+
+## 2026-12-18 修复超大页码返回 HTTP 500
+
+- 线上复现确认有两类输入：`page=9223372036854775807` 配合关键词搜索时，`(page - 1) * size` 超出 Java 长整数范围并在 `subList` 产生越界异常；`page=9223372036854775808` 等超过长整数范围的数字在 Spring 参数转换阶段失败，原先被通用异常处理包装成 HTTP 500。
+- `SongService` 先把搜索匹配结果建立分页对象，再用 `Long.MAX_VALUE / size` 做无溢出边界判断；页偏移超过结果总数或页码过大时返回空记录，不再进行危险的乘法和数组切片。
+- `GlobalExceptionHandler` 新增 `MethodArgumentTypeMismatchException` 处理：`page` 或 `size` 无法转换为长整数时返回 HTTP 400、业务码 `40004` 和“分页参数必须是有效范围内的整数”，其他参数类型错误返回“参数格式不正确”。
+- 新增服务回归测试覆盖长整数最大页码下的关键词搜索，另用 MockMvc 模拟真实 HTTP 请求验证超大数字得到 400；后端完整测试 12 个全部通过。
+- 提交 `39f7b2d` 后自动部署工作流 #7 全绿，服务器镜像标签为 `39f7b2d54ce60410a0ea37195522023ea9b5ab75`，后端、MySQL 和网页容器正常。
+- 线上验收：专辑、歌曲、电影、书籍、奖项、合作创作接口对 `page=9223372036854775807` 均返回 HTTP 200 和空列表；对 `923...5808` 或更长数字均返回 HTTP 400 和 `40004`；“菊花”正常搜索仍返回 1 首《菊花台》。
+- 当前小步已完成；你现在已经知道，边界值要同时考虑业务计算溢出、数据库偏移量和 HTTP 参数转换，每一层都需要明确处理。
+- 下一步：修复 AI 全站限额。
+- 下次开局第一句话：读取 `PROGRESS.md`，开始修复 AI 全站限额问题。
 
 ## 2026-12-18 修复歌曲搜索范围与已上线中文乱码
 
