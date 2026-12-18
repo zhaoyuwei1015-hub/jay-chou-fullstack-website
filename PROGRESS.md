@@ -1,3 +1,24 @@
+## 2026-12-18 新对话接续摘要
+
+以下内容是当前最新状态，开新对话时先看这里，再看下方历史记录。
+
+- **当前阶段**：周杰伦星球已经完成第一次真实服务器上线。网站通过阿里云轻量服务器上的 Docker Compose 运行，MySQL、Spring Boot 和 Caddy 三个容器均已启动并通过公网验证；尚未购买域名、未开启 HTTPS、未完成 GitHub Actions 自动部署和备份恢复验收。
+- **Git 状态**：本地 `main` 与 `origin/main` 一致，远程为 `https://github.com/zhaoyuwei1015-hub/jay-chou-fullstack-website.git`。最新提交 `af743fc`（修复 MySQL 容器读取 SQL 的文件权限）；此前为 `5e07556`（把 MySQL 镜像同步到 GHCR）、`9ad482c`（静态资源缓存和移动端界面）、`d306e57`（Docker 部署基线）。
+- **服务器**：阿里云轻量应用服务器，西南 1（成都），Ubuntu 24.04，2 vCPU、2 GiB 内存、40 GiB ESSD，公网 IP `8.137.77.127`，到期时间 2027-12-18。已创建 `before-docker` 快照，可回滚到安装前。
+- **服务器资源调整**：已创建并启用 `/swapfile` 2GB Swap，重启后自动挂载；已将 `vm.swappiness` 最终确认并持久化为 `10`。
+- **当前公网地址**：`http://8.137.77.127`。因为尚未购买域名，服务器 `.env` 暂时使用 `SITE_ADDRESS=:80` 和 `CORS_ALLOWED_ORIGINS=http://8.137.77.127`，所以目前是 HTTP 测试地址，不是正式 HTTPS 地址。
+- **真实部署方式**：服务器 `/opt/jay-foryou/.env` 保存数据库密码、JWT 密钥和 Coze 配置，权限为 `600`，不在 Git 中。现有服务器运行的是手动部署的镜像标签 `5e07556046604bddd8c728311fd29609276c6982`；最新提交 `af743fc` 只修复 SQL 权限和部署脚本，不改变应用功能。
+- **镜像来源**：后端和网页镜像来自 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-backend` 与 `jay-foryou-web`。国内服务器访问 Docker Hub 会超时，因此 GitHub Actions 已将官方 `mysql:8.0` 同步为 `ghcr.io/zhaoyuwei1015-hub/jay-foryou-mysql:8.0`，正式 Compose 只从 GHCR 拉取 MySQL。
+- **容器状态**：`mysql` 为 healthy，`backend` 为 healthy，`web` 为 running；MySQL 卷为 `jay-foryou-mysql-data`，Caddy 使用 `jay-foryou-caddy-data` 和 `jay-foryou-caddy-config`。
+- **公网验证**：首页返回 HTTP 200；`/api/songs?page=1&size=1` 返回 HTTP 200、总数 176；通过公网 `/api/ai/chat` 发起一次游客测试，约 20 秒返回正常回答“连接成功。我是阿 chou，周杰伦星球的内容向导，目前可帮你查找歌曲、专辑资料或做推荐。”
+- **待完成自动部署**：GitHub Actions 的测试、MySQL 镜像同步和前后端镜像构建已成功；`发布到生产服务器` 仍是 skipped。需要生成专用 SSH 部署密钥、在 GitHub 仓库配置 Secrets（`SERVER_HOST`、`SERVER_PORT`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_KNOWN_HOSTS`）和 Variable（`DEPLOY_ENABLED=true`），再验证一次推送自动更新。
+- **数据与备份**：MySQL 数据位于 Docker 命名卷，更新容器不会删除；每日备份 systemd 定时器已安装，但尚未第一次实际执行和恢复演练。执行位置为 `/var/backups/jay-foryou`，本地备份仍需要定期下载到服务器外。
+- **域名与 HTTPS**：尚未购买域名，也未开始 ICP 备案。后续购买域名并完成备案后，把服务器 `.env` 的 `SITE_ADDRESS` 改为正式域名、`CORS_ALLOWED_ORIGINS` 改为 `https://正式域名`，重启 web 容器，让 Caddy 自动申请证书。
+- **已知未修复问题**：搜索“菊花”仍会因匹配专辑简介而返回整张《依然范特西》；超大页码会返回 HTTP 500；登录用户可绕过游客每分钟 10 次的 AI 限制；专辑页请求数量、首页加载等待和 14 MB 视频性能问题仍在；`npm audit` 仍有 Element Plus、follow-redirects、vgpu 的依赖告警。仅两三个人内测可以先上线，但正式公开前应至少修搜索、分页和 AI 全站限额。
+- **安全提醒**：部署过程中曾有多张截图显示过 Coze Token 的部分或完整内容和服务器临时信息；正式公开前建议轮换 Coze Token、JWT 密钥和数据库密码，并同步更新服务器 `/opt/jay-foryou/.env` 后重启 backend。GitHub 仓库当前是公开可读，确认是否接受源码公开。
+- **下一步顺序**：先打开 `http://8.137.77.127` 做真实浏览器注册、登录、内容和阿 chou 验收；然后配置 GitHub Actions 自动发布并执行一次；再执行并恢复一次 MySQL 备份；最后再决定购买域名、备案和修复已知业务缺陷。
+- **下次开局第一句话**：“读取 `PROGRESS.md`，先完成已部署网站的浏览器验收，再配置 GitHub Actions 自动部署并验证备份恢复。”
+
 ## 2026-12-18 修复四项界面与缓存改进
 
 - `frontend/Caddyfile` 仅为 `/assets/*` 下带内容哈希的构建资源增加 `Cache-Control: public, max-age=31536000, immutable`，HTML 与入口文件不受影响。
