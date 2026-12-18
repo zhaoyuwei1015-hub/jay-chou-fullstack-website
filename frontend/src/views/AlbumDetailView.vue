@@ -535,7 +535,7 @@ onBeforeUnmount(() => {
               :poster="editorial.media.posterUrl"
               muted
               playsinline
-              preload="metadata"
+              preload="auto"
               @ended="handleVideoEnded(index)"
             >
               <source :src="editorial.media.videoUrl" type="video/mp4" />
