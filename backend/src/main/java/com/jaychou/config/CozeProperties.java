@@ -12,6 +12,8 @@ public class CozeProperties {
     private String projectId = "";
     private long timeoutSeconds = 100;
     private int guestRateLimitPerMinute = 10;
+    private int userRateLimitPerMinute = 20;
+    private int globalRateLimitPerMinute = 60;
 
     public String getSiteUrl() {
         return siteUrl;
@@ -51,5 +53,21 @@ public class CozeProperties {
 
     public void setGuestRateLimitPerMinute(int guestRateLimitPerMinute) {
         this.guestRateLimitPerMinute = guestRateLimitPerMinute;
+    }
+
+    public int getUserRateLimitPerMinute() {
+        return userRateLimitPerMinute;
+    }
+
+    public void setUserRateLimitPerMinute(int userRateLimitPerMinute) {
+        this.userRateLimitPerMinute = userRateLimitPerMinute;
+    }
+
+    public int getGlobalRateLimitPerMinute() {
+        return globalRateLimitPerMinute;
+    }
+
+    public void setGlobalRateLimitPerMinute(int globalRateLimitPerMinute) {
+        this.globalRateLimitPerMinute = globalRateLimitPerMinute;
     }
 }

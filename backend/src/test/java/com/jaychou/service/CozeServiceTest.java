@@ -14,6 +14,9 @@ import org.springframework.web.client.RestClient;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.HexFormat;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,6 +29,26 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class CozeServiceTest {
+
+    private static final Clock FIXED_CLOCK = Clock.fixed(
+            Instant.parse("2026-12-18T12:00:00Z"),
+            ZoneOffset.UTC
+    );
+
+    private static final String SUCCESS_RESPONSE = """
+            {
+              "choices": [
+                {
+                  "index": 0,
+                  "message": {
+                    "role": "assistant",
+                    "content": "可以听《晴天》。"
+                  },
+                  "finish_reason": "stop"
+                }
+              ]
+            }
+            """;
 
     @Test
     void callsDeployedSiteWithOpenAiCompatibleFormat() throws Exception {
@@ -140,24 +163,12 @@ class CozeServiceTest {
         CozeService service = new CozeService(
                 builder.build(),
                 properties,
-                new ObjectMapper()
+                new ObjectMapper(),
+                FIXED_CLOCK
         );
 
         server.expect(requestTo("https://coze-site.test/v1/chat/completions"))
-                .andRespond(withSuccess("""
-                        {
-                          "choices": [
-                            {
-                              "index": 0,
-                              "message": {
-                                "role": "assistant",
-                                "content": "可以听《晴天》。"
-                              },
-                              "finish_reason": "stop"
-                            }
-                          ]
-                        }
-                        """, MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess(SUCCESS_RESPONSE, MediaType.APPLICATION_JSON));
 
         AiChatRequest request = new AiChatRequest();
         request.setMessage("推荐一首歌");
@@ -169,10 +180,76 @@ class CozeServiceTest {
         );
 
         assertEquals(429, error.getHttpStatus());
+        assertEquals(42902, error.getCode());
         assertEquals(
                 "游客提问得有点快，请稍后再试，登录后可继续提问",
                 error.getMessage()
         );
+        server.verify();
+    }
+
+    @Test
+    void limitsAuthenticatedUserBeforeCallingSiteTooOften() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        CozeProperties properties = createProperties();
+        properties.setUserRateLimitPerMinute(1);
+        properties.setGlobalRateLimitPerMinute(10);
+        CozeService service = new CozeService(
+                builder.build(),
+                properties,
+                new ObjectMapper(),
+                FIXED_CLOCK
+        );
+
+        server.expect(requestTo("https://coze-site.test/v1/chat/completions"))
+                .andRespond(withSuccess(SUCCESS_RESPONSE, MediaType.APPLICATION_JSON));
+
+        AiChatRequest request = new AiChatRequest();
+        request.setMessage("推荐一首歌");
+        service.chat(request, "user:student");
+
+        BusinessException error = assertThrows(
+                BusinessException.class,
+                () -> service.chat(request, "user:student")
+        );
+
+        assertEquals(429, error.getHttpStatus());
+        assertEquals(42902, error.getCode());
+        assertEquals("提问得有点快，请稍后再试", error.getMessage());
+        server.verify();
+    }
+
+    @Test
+    void limitsAllRequestersWithSharedGlobalWindow() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        CozeProperties properties = createProperties();
+        properties.setGuestRateLimitPerMinute(10);
+        properties.setUserRateLimitPerMinute(10);
+        properties.setGlobalRateLimitPerMinute(1);
+        CozeService service = new CozeService(
+                builder.build(),
+                properties,
+                new ObjectMapper(),
+                FIXED_CLOCK
+        );
+
+        server.expect(requestTo("https://coze-site.test/v1/chat/completions"))
+                .andRespond(withSuccess(SUCCESS_RESPONSE, MediaType.APPLICATION_JSON));
+
+        AiChatRequest request = new AiChatRequest();
+        request.setMessage("推荐一首歌");
+        service.chat(request, "guest:127.0.0.1");
+
+        BusinessException error = assertThrows(
+                BusinessException.class,
+                () -> service.chat(request, "user:student")
+        );
+
+        assertEquals(429, error.getHttpStatus());
+        assertEquals(42903, error.getCode());
+        assertEquals("阿 chou 当前提问人数较多，请稍后再试", error.getMessage());
         server.verify();
     }
 

@@ -8,6 +8,7 @@ import com.jaychou.dto.AiChatRequest;
 import com.jaychou.dto.AiChatResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -21,12 +22,13 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.util.HexFormat;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class CozeService {
@@ -36,22 +38,36 @@ public class CozeService {
     private final RestClient restClient;
     private final CozeProperties properties;
     private final ObjectMapper objectMapper;
-    private final Map<String, GuestRateWindow> guestRateWindows =
-            new ConcurrentHashMap<>();
+    private final Clock clock;
+    private final Object rateLimitLock = new Object();
+    private final Map<String, RateWindow> requesterRateWindows = new HashMap<>();
+    private long globalRateMinute = -1;
+    private int globalRateCount = 0;
 
+    @Autowired
     public CozeService(
             RestClient cozeRestClient,
             CozeProperties properties,
             ObjectMapper objectMapper
     ) {
+        this(cozeRestClient, properties, objectMapper, Clock.systemUTC());
+    }
+
+    CozeService(
+            RestClient cozeRestClient,
+            CozeProperties properties,
+            ObjectMapper objectMapper,
+            Clock clock
+    ) {
         this.restClient = cozeRestClient;
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.clock = clock;
     }
 
     public AiChatResponse chat(AiChatRequest request, String username) {
         ensureConfigured();
-        checkGuestRateLimit(username);
+        checkRateLimit(username);
 
         String sessionId = StringUtils.hasText(request.getSessionId())
                 ? request.getSessionId().trim()
@@ -255,28 +271,51 @@ public class CozeService {
         return "balanced";
     }
 
-    private void checkGuestRateLimit(String requester) {
-        if (!requester.startsWith("guest:")) {
-            return;
-        }
-
-        long minute = System.currentTimeMillis() / 60_000L;
-        GuestRateWindow window = guestRateWindows.compute(
-                requester,
-                (key, current) -> current == null || current.minute() != minute
-                        ? new GuestRateWindow(minute, 1)
-                        : new GuestRateWindow(minute, current.count() + 1)
+    private void checkRateLimit(String requester) {
+        boolean guest = requester.startsWith("guest:");
+        long minute = clock.millis() / 60_000L;
+        int requesterLimit = Math.max(
+                1,
+                guest
+                        ? properties.getGuestRateLimitPerMinute()
+                        : properties.getUserRateLimitPerMinute()
         );
-        if (guestRateWindows.size() > 5000) {
-            guestRateWindows.entrySet().removeIf(
-                    entry -> entry.getValue().minute() < minute - 1
-            );
-        }
+        int globalLimit = Math.max(1, properties.getGlobalRateLimitPerMinute());
 
-        int limit = Math.max(1, properties.getGuestRateLimitPerMinute());
-        if (window.count() > limit) {
-            throw new BusinessException(42902, HttpStatus.TOO_MANY_REQUESTS.value(),
-                    "游客提问得有点快，请稍后再试，登录后可继续提问");
+        synchronized (rateLimitLock) {
+            RateWindow current = requesterRateWindows.get(requester);
+            int nextRequesterCount = current == null || current.minute() != minute
+                    ? 1
+                    : current.count() + 1;
+            if (nextRequesterCount > requesterLimit) {
+                throw new BusinessException(
+                        42902,
+                        HttpStatus.TOO_MANY_REQUESTS.value(),
+                        guest
+                                ? "游客提问得有点快，请稍后再试，登录后可继续提问"
+                                : "提问得有点快，请稍后再试"
+                );
+            }
+
+            if (globalRateMinute != minute) {
+                globalRateMinute = minute;
+                globalRateCount = 0;
+            }
+            if (globalRateCount + 1 > globalLimit) {
+                throw new BusinessException(
+                        42903,
+                        HttpStatus.TOO_MANY_REQUESTS.value(),
+                        "阿 chou 当前提问人数较多，请稍后再试"
+                );
+            }
+
+            requesterRateWindows.put(requester, new RateWindow(minute, nextRequesterCount));
+            globalRateCount += 1;
+            if (requesterRateWindows.size() > 5000) {
+                requesterRateWindows.entrySet().removeIf(
+                        entry -> entry.getValue().minute() < minute - 1
+                );
+            }
         }
     }
 
@@ -299,6 +338,6 @@ public class CozeService {
         return value.length() <= maxLength ? value : value.substring(0, maxLength) + "…";
     }
 
-    private record GuestRateWindow(long minute, int count) {
+    private record RateWindow(long minute, int count) {
     }
 }

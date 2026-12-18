@@ -6,7 +6,7 @@
 
 `浏览器 → Spring Boot 的 POST /api/ai/chat → coze.site 项目的 /v1/chat/completions → 浏览器`
 
-Coze 的 API Token 只保存在 Spring Boot 后端，浏览器不能接触它。网站自己的 `/api/ai/chat` 允许登录用户和游客使用；游客请求按 IP 默认限制为每分钟 10 次，登录用户不受游客限流。
+Coze 的 API Token 只保存在 Spring Boot 后端，浏览器不能接触它。网站自己的 `/api/ai/chat` 允许登录用户和游客使用；游客按 IP 默认每分钟 10 次，登录用户按账号默认每分钟 20 次，全站所有调用合计默认每分钟最多 60 次。三个额度都通过环境变量配置。
 
 ## 一、需要的三个值
 
@@ -91,6 +91,8 @@ COZE_SITE_URL=https://你的部署编号.coze.site
 COZE_SITE_TOKEN=部署 API Token
 COZE_PROJECT_ID=部署项目的 project_id
 GUEST_AI_RATE_LIMIT_PER_MINUTE=10
+USER_AI_RATE_LIMIT_PER_MINUTE=20
+GLOBAL_AI_RATE_LIMIT_PER_MINUTE=60
 CORS_ALLOWED_ORIGINS=https://你的前端域名
 ```
 
@@ -124,7 +126,7 @@ npm.cmd run build
 
 - 不在 Vue 源码、`.env.example`、截图或 Git 提交中保存 API Token。
 - 不让浏览器直接请求 `coze.site`，否则 Token 会暴露给访客。
-- `/api/ai/chat` 允许游客访问，但游客默认每 IP 每分钟最多 10 次；可通过 `GUEST_AI_RATE_LIMIT_PER_MINUTE` 调整。
+- `/api/ai/chat` 默认允许游客每 IP 每分钟 10 次、登录用户每账号每分钟 20 次，全站合计每分钟最多 60 次；分别通过 `GUEST_AI_RATE_LIMIT_PER_MINUTE`、`USER_AI_RATE_LIMIT_PER_MINUTE`、`GLOBAL_AI_RATE_LIMIT_PER_MINUTE` 调整。
 - 浏览器传上来的会话编号不会原样给 Coze，而是和登录用户名一起做 SHA-256 摘要，避免不同用户碰撞或串话。
 - 游客没有账号时使用“访客 IP + 浏览器会话编号”的 SHA-256 摘要，不会与登录用户的会话共用编号。
 - `project_id` 不是密钥，但 API Token 是密钥；Token 一旦出现在截图或聊天记录中，应视为已经泄露并重新生成。

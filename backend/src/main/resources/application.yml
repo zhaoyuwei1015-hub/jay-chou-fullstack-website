@@ -41,6 +41,8 @@ app:
       project-id: ${COZE_PROJECT_ID:}
       timeout-seconds: ${COZE_TIMEOUT_SECONDS:100}
       guest-rate-limit-per-minute: ${GUEST_AI_RATE_LIMIT_PER_MINUTE:10}
+      user-rate-limit-per-minute: ${USER_AI_RATE_LIMIT_PER_MINUTE:20}
+      global-rate-limit-per-minute: ${GLOBAL_AI_RATE_LIMIT_PER_MINUTE:60}
 
   cors:
     # 部署后填写前端实际使用的域名，多个域名用英文逗号分隔
