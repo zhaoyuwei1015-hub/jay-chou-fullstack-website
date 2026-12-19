@@ -1,26 +1,22 @@
 package com.jaychou.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jaychou.common.BusinessException;
 import com.jaychou.common.PageResult;
 import com.jaychou.dto.SongCreateRequest;
-import com.jaychou.entity.Song;
 import com.jaychou.entity.Album;
+import com.jaychou.entity.Song;
 import com.jaychou.mapper.AlbumMapper;
 import com.jaychou.mapper.SongMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 @Service
 public class SongService {
+
+    private static final long MAX_DATABASE_PAGE = 10_000;
 
     private final SongMapper songMapper;
     private final AlbumMapper albumMapper;
@@ -68,65 +64,24 @@ public class SongService {
         long safePage = Math.max(page, 1);
         long safeSize = Math.min(Math.max(size, 1), 100);
 
-        LambdaQueryWrapper<Song> wrapper = Wrappers.<Song>lambdaQuery()
-                .orderByDesc(Song::getId);
-        if (albumId != null) {
-            wrapper.eq(Song::getAlbumId, albumId);
-        }
         String normalizedKeyword = keyword == null ? "" : keyword.trim();
-        if (!normalizedKeyword.isEmpty()) {
-            String searchKeyword = normalizedKeyword.toLowerCase(Locale.ROOT);
-            List<Album> albums = albumMapper.selectList(null);
-            Map<Long, Album> albumMap = albums.stream()
-                    .collect(Collectors.toMap(Album::getId, Function.identity()));
-            List<Song> matchedSongs = songMapper.selectList(null)
-                    .stream()
-                    .filter(song -> albumId == null || albumId.equals(song.getAlbumId()))
-                    .filter(song -> contains(song.getTitle(), searchKeyword)
-                            || matchesKeyword(albumMap.get(song.getAlbumId()), searchKeyword))
-                    .sorted((left, right) -> Long.compare(right.getId(), left.getId()))
-                    .toList();
-            return toFilteredPage(matchedSongs, safePage, safeSize);
+        String searchKeyword = normalizedKeyword.isEmpty() ? null : normalizedKeyword;
+
+        // 超深分页不把巨大 offset 传给 MySQL；只查总数并返回空页，
+        // 既保持分页结构稳定，也避免 OFFSET 扫描大量无效数据。
+        if (safePage > MAX_DATABASE_PAGE) {
+            Page<Song> emptyPage = new Page<>(safePage, safeSize);
+            emptyPage.setTotal(songMapper.countSearch(albumId, searchKeyword));
+            emptyPage.setRecords(List.of());
+            return PageResult.of(emptyPage);
         }
 
-        Page<Song> result = songMapper.selectPage(
+        Page<Song> result = songMapper.selectSearchPage(
                 new Page<>(safePage, safeSize),
-                wrapper
+                albumId,
+                searchKeyword
         );
         return PageResult.of(result);
-    }
-
-    private PageResult<Song> toFilteredPage(List<Song> matchedSongs, long page, long size) {
-        Page<Song> filteredPage = new Page<>(page, size);
-        filteredPage.setTotal(matchedSongs.size());
-
-        if (matchedSongs.isEmpty()
-                || (page > 1 && page - 1 > Long.MAX_VALUE / size)) {
-            filteredPage.setRecords(List.of());
-            return PageResult.of(filteredPage);
-        }
-
-        long offset = (page - 1) * size;
-        if (offset >= matchedSongs.size()) {
-            filteredPage.setRecords(List.of());
-            return PageResult.of(filteredPage);
-        }
-
-        int fromIndex = (int) offset;
-        int toIndex = (int) Math.min((long) matchedSongs.size(), offset + size);
-        filteredPage.setRecords(matchedSongs.subList(fromIndex, toIndex));
-        return PageResult.of(filteredPage);
-    }
-
-    private boolean matchesKeyword(Album album, String keyword) {
-        if (album == null) return false;
-        return contains(album.getTitle(), keyword)
-                || (album.getReleaseDate() != null
-                && String.valueOf(album.getReleaseDate()).contains(keyword));
-    }
-
-    private boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 
     private void fillSong(Song song, SongCreateRequest request) {

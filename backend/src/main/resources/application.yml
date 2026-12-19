@@ -25,6 +25,16 @@ spring:
     password: ${MYSQL_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  flyway:
+    # 新数据库会按顺序执行 V1、V2……；旧数据库没有迁移记录时，
+    # 把现有表结构视为 V1 基线，只执行 V2 之后的新迁移。
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 1
+    baseline-description: 现有表结构与种子数据
+    validate-on-migrate: true
+
 app:
   jwt:
     # JWT 的签名密钥。真正的值放在 .env.local，不能写死在这里，也不能提交到 git。

@@ -25,7 +25,11 @@ CREATE TABLE IF NOT EXISTS `song` (
     `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
     PRIMARY KEY (`id`),
     KEY `idx_song_title` (`title`),
-    KEY `idx_song_album_id` (`album_id`)
+    KEY `idx_song_album_id` (`album_id`),
+    CONSTRAINT `fk_song_album`
+        FOREIGN KEY (`album_id`) REFERENCES `album` (`id`)
+        ON DELETE RESTRICT
+        ON UPDATE RESTRICT
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_0900_ai_ci

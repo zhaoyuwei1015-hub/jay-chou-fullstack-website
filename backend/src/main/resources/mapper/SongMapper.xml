@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.jaychou.mapper.SongMapper">
+
+    <sql id="songSearchScope">
+        FROM `song` AS s
+        LEFT JOIN `album` AS a ON a.`id` = s.`album_id`
+        <where>
+            <if test="albumId != null">
+                s.`album_id` = #{albumId}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    LOWER(s.`title`) LIKE CONCAT('%', LOWER(#{keyword}), '%')
+                    OR LOWER(a.`title`) LIKE CONCAT('%', LOWER(#{keyword}), '%')
+                    OR DATE_FORMAT(a.`release_date`, '%Y-%m-%d')
+                        LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectSearchPage" resultType="com.jaychou.entity.Song">
+        SELECT
+            s.`id`,
+            s.`title`,
+            s.`album_id`,
+            s.`duration_seconds`,
+            s.`created_at`
+        <include refid="songSearchScope"/>
+        ORDER BY s.`id` DESC
+    </select>
+
+    <select id="countSearch" resultType="long">
+        SELECT COUNT(*)
+        <include refid="songSearchScope"/>
+    </select>
+
+</mapper>

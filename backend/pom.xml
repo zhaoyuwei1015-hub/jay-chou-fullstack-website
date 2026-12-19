@@ -85,6 +85,16 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- 数据库版本迁移：启动时记录已执行版本，并且只运行尚未执行的迁移。 -->
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <dependency>
              <groupId>com.baomidou</groupId>
              <artifactId>mybatis-plus-spring-boot3-starter</artifactId>

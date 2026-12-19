@@ -1,102 +1,74 @@
 package com.jaychou.service;
 
 import com.jaychou.common.PageResult;
-import com.jaychou.entity.Album;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.jaychou.entity.Song;
 import com.jaychou.mapper.AlbumMapper;
 import com.jaychou.mapper.SongMapper;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
-import java.time.LocalDate;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class SongServiceTest {
 
     @Test
-    void keywordSearchDoesNotMatchAlbumDescription() {
+    void keywordSearchDelegatesFilteringAndPaginationToDatabase() {
         SongMapper songMapper = mock(SongMapper.class);
         AlbumMapper albumMapper = mock(AlbumMapper.class);
 
-        Album album = album(
-                7L,
-                "依然范特西",
-                LocalDate.of(2006, 9, 5),
-                "简介中提到了《菊花台》，但这不代表整张专辑都应命中"
-        );
         Song chrysanthemum = song(1L, "菊花台", 7L);
-        Song huoYuanJia = song(2L, "霍元甲", 7L);
-
-        when(albumMapper.selectList(any())).thenReturn(List.of(album));
-        when(songMapper.selectList(any())).thenReturn(List.of(chrysanthemum, huoYuanJia));
+        Page<Song> databasePage = new Page<>(1, 50, 1);
+        databasePage.setRecords(List.of(chrysanthemum));
+        when(songMapper.selectSearchPage(any(Page.class), isNull(), eq("菊花")))
+                .thenReturn(databasePage);
 
         SongService service = new SongService(songMapper, albumMapper);
-        PageResult<Song> result = service.findPage(1, 50, null, "菊花");
+        PageResult<Song> result = service.findPage(1, 50, null, " 菊花 ");
 
         assertEquals(1, result.getTotal());
         assertEquals(List.of("菊花台"), result.getRecords().stream().map(Song::getTitle).toList());
+
+        ArgumentCaptor<Page<Song>> pageCaptor = ArgumentCaptor.forClass(Page.class);
+        verify(songMapper).selectSearchPage(pageCaptor.capture(), isNull(), eq("菊花"));
+        assertEquals(1, pageCaptor.getValue().getCurrent());
+        assertEquals(50, pageCaptor.getValue().getSize());
+        verify(songMapper, never()).selectList(any());
     }
 
     @Test
-    void keywordSearchStillMatchesAlbumTitleAndReleaseYear() {
+    void normalizesFiltersAndCapsPageSizeBeforeQueryingDatabase() {
         SongMapper songMapper = mock(SongMapper.class);
         AlbumMapper albumMapper = mock(AlbumMapper.class);
 
-        Album album = album(
-                7L,
-                "依然范特西",
-                LocalDate.of(2006, 9, 5),
-                "发行于 2006 年"
-        );
-        Song chrysanthemum = song(1L, "菊花台", 7L);
-        Song huoYuanJia = song(2L, "霍元甲", 7L);
-        Song anotherSong = song(3L, "晴天", 8L);
-        Album anotherAlbum = album(
-                8L,
-                "叶惠美",
-                LocalDate.of(2003, 7, 31),
-                "另一张专辑"
-        );
-
-        when(albumMapper.selectList(any())).thenReturn(List.of(album, anotherAlbum));
-        when(songMapper.selectList(any())).thenReturn(List.of(chrysanthemum, huoYuanJia, anotherSong));
+        Page<Song> databasePage = new Page<>(1, 100);
+        databasePage.setRecords(List.of());
+        when(songMapper.selectSearchPage(any(Page.class), eq(7L), isNull()))
+                .thenReturn(databasePage);
 
         SongService service = new SongService(songMapper, albumMapper);
+        service.findPage(-5, 1_000, 7L, "   ");
 
-        PageResult<Song> byAlbumTitle = service.findPage(1, 50, null, "依然范特西");
-        assertEquals(2, byAlbumTitle.getTotal());
-        assertEquals(
-                List.of("霍元甲", "菊花台"),
-                byAlbumTitle.getRecords().stream().map(Song::getTitle).toList()
-        );
-
-        PageResult<Song> byReleaseYear = service.findPage(1, 50, null, "2006");
-        assertEquals(2, byReleaseYear.getTotal());
-        assertEquals(
-                List.of("霍元甲", "菊花台"),
-                byReleaseYear.getRecords().stream().map(Song::getTitle).toList()
-        );
+        ArgumentCaptor<Page<Song>> pageCaptor = ArgumentCaptor.forClass(Page.class);
+        verify(songMapper).selectSearchPage(pageCaptor.capture(), eq(7L), isNull());
+        assertEquals(1, pageCaptor.getValue().getCurrent());
+        assertEquals(100, pageCaptor.getValue().getSize());
     }
 
     @Test
-    void keywordSearchWithHugePageReturnsEmptyPageInsteadOfFailing() {
+    void hugePageUsesCountOnlyAndDoesNotSendDeepOffsetToDatabase() {
         SongMapper songMapper = mock(SongMapper.class);
         AlbumMapper albumMapper = mock(AlbumMapper.class);
-
-        Album album = album(
-                7L,
-                "依然范特西",
-                LocalDate.of(2006, 9, 5),
-                "专辑简介"
-        );
-        Song chrysanthemum = song(1L, "菊花台", 7L);
-
-        when(albumMapper.selectList(any())).thenReturn(List.of(album));
-        when(songMapper.selectList(any())).thenReturn(List.of(chrysanthemum));
+        when(songMapper.countSearch(isNull(), eq("菊花"))).thenReturn(1L);
 
         SongService service = new SongService(songMapper, albumMapper);
         PageResult<Song> result = service.findPage(Long.MAX_VALUE, 50, null, "菊花");
@@ -104,15 +76,8 @@ class SongServiceTest {
         assertEquals(1, result.getTotal());
         assertEquals(Long.MAX_VALUE, result.getPage());
         assertEquals(List.of(), result.getRecords());
-    }
-
-    private Album album(Long id, String title, LocalDate releaseDate, String description) {
-        Album album = new Album();
-        album.setId(id);
-        album.setTitle(title);
-        album.setReleaseDate(releaseDate);
-        album.setDescription(description);
-        return album;
+        verify(songMapper).countSearch(isNull(), eq("菊花"));
+        verify(songMapper, never()).selectSearchPage(any(), any(), any());
     }
 
     private Song song(Long id, String title, Long albumId) {
