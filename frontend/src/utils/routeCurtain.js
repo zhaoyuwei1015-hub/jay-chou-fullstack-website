@@ -8,7 +8,11 @@ export const routeCurtainState = reactive({
 let revealTimer = null
 
 export function startRouteCurtain(to, from) {
-  if (!from?.name || to?.name === 'album-detail') {
+  if (
+    !from?.name
+    || to?.name === 'album-detail'
+    || (to?.name === from.name && to?.path === from.path)
+  ) {
     return
   }
 

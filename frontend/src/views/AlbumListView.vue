@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import FoldText from '../components/FoldText.vue'
 import Magnet from '../components/Magnet.vue'
@@ -50,17 +50,20 @@ const navItems = [
 ]
 
 const router = useRouter()
+const route = useRoute()
 
 const initialAlbumPage = getPreloadedPage('albums-index', {
   page: 1,
   size: ALBUM_LIMIT,
 })
 const initialAlbums = mapAlbumRecords(initialAlbumPage?.data?.records)
-const initialAlbumSongsPage = initialAlbums[0]
+const initialAlbumIndex = albumIndexFromRoute(initialAlbums)
+const initialSelectedAlbum = initialAlbums[initialAlbumIndex]
+const initialAlbumSongsPage = initialSelectedAlbum
   ? getPreloadedPage('album-songs', {
       page: 1,
       size: ALBUM_LIMIT,
-      albumId: initialAlbums[0].id,
+      albumId: initialSelectedAlbum.id,
     })
   : null
 
@@ -69,7 +72,7 @@ const loading = ref(!initialAlbumPage)
 const loadError = ref(
   getPreloadErrorMessage(initialAlbumPage?.error, '专辑列表加载失败'),
 )
-const currentIndex = ref(0)
+const currentIndex = ref(initialAlbumIndex)
 const currentSongs = ref(sortSongs(initialAlbumSongsPage?.data?.records))
 const songsLoading = ref(false)
 const songsError = ref(
@@ -161,6 +164,16 @@ function mapAlbumRecords(records = []) {
   }))
 }
 
+function albumIndexFromRoute(records = []) {
+  const requestedId = Number(route.query.albumId)
+  if (!Number.isInteger(requestedId) || requestedId <= 0) {
+    return 0
+  }
+
+  const index = records.findIndex((album) => album.id === requestedId)
+  return index >= 0 ? index : 0
+}
+
 function sortSongs(records = []) {
   return [...records].sort(
     (left, right) => Number(left.id) - Number(right.id),
@@ -173,8 +186,9 @@ async function loadAlbums() {
 
   try {
     const { data } = await getAlbums({ page: 1, size: ALBUM_LIMIT })
-    albums.value = mapAlbumRecords(data.data.records)
-    currentIndex.value = 0
+    const nextAlbums = mapAlbumRecords(data.data.records)
+    albums.value = nextAlbums
+    currentIndex.value = albumIndexFromRoute(nextAlbums)
   } catch (error) {
     albums.value = []
     loadError.value = getApiErrorMessage(error, '专辑列表加载失败')
@@ -305,11 +319,19 @@ async function handleDiscClick(event, index) {
   }
 
   isEnteringDetail.value = true
+  const transitionBounds = event.currentTarget.getBoundingClientRect()
 
   try {
+    await router.replace({
+      name: 'albums',
+      query: {
+        ...route.query,
+        albumId: String(albums.value[index].id),
+      },
+    })
     await beginAlbumTransition(
       albums.value[index],
-      event.currentTarget.getBoundingClientRect(),
+      transitionBounds,
     )
     await router.push({
       name: 'album-detail',

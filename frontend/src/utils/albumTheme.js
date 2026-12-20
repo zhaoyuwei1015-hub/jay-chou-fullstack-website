@@ -112,47 +112,99 @@ function loadImage(url) {
   })
 }
 
+function waitForMediaEvent(media, eventName, errorEvent = 'error') {
+  return new Promise((resolve, reject) => {
+    const handleSuccess = () => {
+      media.removeEventListener(errorEvent, handleError)
+      resolve()
+    }
+    const handleError = () => {
+      media.removeEventListener(eventName, handleSuccess)
+      reject(new Error(`无法读取视频画面：${eventName}`))
+    }
+    media.addEventListener(eventName, handleSuccess, { once: true })
+    media.addEventListener(errorEvent, handleError, { once: true })
+  })
+}
+
+function paletteFromImage(image, source) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 32
+  canvas.height = 32
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return null
+  context.drawImage(image, 0, 0, 32, 32)
+  const pixels = context.getImageData(0, 0, 32, 32).data
+  let totalWeight = 0
+  let red = 0
+  let green = 0
+  let blue = 0
+
+  for (let index = 0; index < pixels.length; index += 4) {
+    const r = pixels[index]
+    const g = pixels[index + 1]
+    const b = pixels[index + 2]
+    const maximum = Math.max(r, g, b)
+    const minimum = Math.min(r, g, b)
+    const saturation = maximum === 0 ? 0 : (maximum - minimum) / maximum
+    const brightness = (r + g + b) / 765
+    if (brightness < 0.08 || brightness > 0.94) continue
+    const weight = 0.2 + saturation * 1.8 + (1 - Math.abs(brightness - 0.48))
+    totalWeight += weight
+    red += r * weight
+    green += g * weight
+    blue += b * weight
+  }
+
+  if (totalWeight < 1) return null
+  return {
+    ...paletteFromColor(
+      red / totalWeight,
+      green / totalWeight,
+      blue / totalWeight,
+    ),
+    source,
+  }
+}
+
 export async function extractAlbumTheme(coverUrl, signal) {
   if (!coverUrl || typeof document === 'undefined') return DEFAULT_ALBUM_THEME
 
   try {
     const image = await loadImage(coverUrl)
     if (signal?.aborted) return DEFAULT_ALBUM_THEME
-    const canvas = document.createElement('canvas')
-    canvas.width = 32
-    canvas.height = 32
-    const context = canvas.getContext('2d', { willReadFrequently: true })
-    if (!context) return DEFAULT_ALBUM_THEME
-    context.drawImage(image, 0, 0, 32, 32)
-    const pixels = context.getImageData(0, 0, 32, 32).data
-    let totalWeight = 0
-    let red = 0
-    let green = 0
-    let blue = 0
-
-    for (let index = 0; index < pixels.length; index += 4) {
-      const r = pixels[index]
-      const g = pixels[index + 1]
-      const b = pixels[index + 2]
-      const maximum = Math.max(r, g, b)
-      const minimum = Math.min(r, g, b)
-      const saturation = maximum === 0 ? 0 : (maximum - minimum) / maximum
-      const brightness = (r + g + b) / 765
-      if (brightness < 0.08 || brightness > 0.94) continue
-      const weight = 0.2 + saturation * 1.8 + (1 - Math.abs(brightness - 0.48))
-      totalWeight += weight
-      red += r * weight
-      green += g * weight
-      blue += b * weight
-    }
-
-    if (totalWeight < 1) return DEFAULT_ALBUM_THEME
-    return paletteFromColor(
-      red / totalWeight,
-      green / totalWeight,
-      blue / totalWeight,
-    )
+    return paletteFromImage(image, 'cover') || DEFAULT_ALBUM_THEME
   } catch {
     return DEFAULT_ALBUM_THEME
+  }
+}
+
+export async function extractAlbumThemeFromVideo(videoUrl, signal) {
+  if (!videoUrl || typeof document === 'undefined') return null
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
+  video.preload = 'auto'
+
+  try {
+    video.src = videoUrl
+    await waitForMediaEvent(video, 'loadeddata')
+    if (signal?.aborted) return null
+    if (Number.isFinite(video.duration) && video.duration > 0) {
+      const targetTime = Math.min(
+        1.5,
+        Math.max(0.15, video.duration * 0.25),
+      )
+      const seeked = waitForMediaEvent(video, 'seeked')
+      video.currentTime = targetTime
+      await seeked
+    }
+    if (signal?.aborted) return null
+    return paletteFromImage(video, 'video')
+  } catch {
+    return null
+  } finally {
+    video.removeAttribute('src')
+    video.load()
   }
 }

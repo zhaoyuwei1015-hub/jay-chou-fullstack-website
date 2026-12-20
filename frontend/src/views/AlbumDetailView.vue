@@ -21,6 +21,7 @@ import { drawDissolveGrid } from '../utils/dissolveGrid'
 import {
   DEFAULT_ALBUM_THEME,
   extractAlbumTheme,
+  extractAlbumThemeFromVideo,
 } from '../utils/albumTheme'
 
 const INITIAL_NAV_MESSAGE = '看看小视频，看完滑动鼠标滚轮试试'
@@ -76,6 +77,9 @@ const releaseDate = computed(() => {
 const editorial = computed(() =>
   getAlbumExperience(album.value, songs.value, coverUrl.value),
 )
+const videoLayerCount = computed(() => (
+  editorial.value.isSunChild ? 2 : 1
+))
 const themeStyle = computed(() => ({
   '--album-cover': coverUrl.value ? `url("${coverUrl.value}")` : 'none',
   '--paper': themePalette.value.paper,
@@ -106,6 +110,16 @@ async function updateAlbumTheme(url) {
   const requestId = ++themeRequestId
   themePalette.value = DEFAULT_ALBUM_THEME
   const palette = await extractAlbumTheme(url)
+  if (requestId === themeRequestId) {
+    themePalette.value = palette
+  }
+}
+
+async function updateVideoAlbumTheme(videoUrl, fallbackUrl) {
+  const requestId = ++themeRequestId
+  themePalette.value = DEFAULT_ALBUM_THEME
+  const videoPalette = await extractAlbumThemeFromVideo(videoUrl)
+  const palette = videoPalette || await extractAlbumTheme(fallbackUrl)
   if (requestId === themeRequestId) {
     themePalette.value = palette
   }
@@ -197,7 +211,14 @@ async function loadAlbumDetail() {
 
     loading.value = false
     if (album.value?.title !== '太阳之子') {
-      void updateAlbumTheme(coverUrl.value)
+      if (editorial.value.media.mode === 'video') {
+        void updateVideoAlbumTheme(
+          editorial.value.media.videoUrl,
+          coverUrl.value,
+        )
+      } else {
+        void updateAlbumTheme(coverUrl.value)
+      }
     }
     await nextTick()
     initializePageMotion()
@@ -318,6 +339,35 @@ function setVideoRef(element, index) {
   }
 }
 
+function playVideoIfNeeded(video) {
+  if (
+    !video
+    || !filmInView.value
+    || document.hidden
+    || !video.paused
+  ) {
+    return
+  }
+
+  video.play().catch(() => {
+    window.setTimeout(() => {
+      if (
+        filmInView.value
+        && !document.hidden
+        && video.paused
+      ) {
+        video.play().catch(() => undefined)
+      }
+    }, 240)
+  })
+}
+
+function handleVideoReady(index) {
+  if (index === playingVideoIndex.value) {
+    playVideoIfNeeded(videoRefs.value[index])
+  }
+}
+
 function initializeVideoLoop() {
   stopVideoLoop()
   playingVideoIndex.value = 0
@@ -330,7 +380,7 @@ function initializeVideoLoop() {
   }
 
   firstVideo.currentTime = 0
-  firstVideo.play().catch(() => undefined)
+  playVideoIfNeeded(firstVideo)
   loopFrame = window.requestAnimationFrame(monitorVideoLoop)
 }
 
@@ -353,6 +403,7 @@ function monitorVideoLoop() {
     filmInView.value
     && !motionQuery?.matches
     && !crossfading.value
+    && videoRefs.value.length > 1
     && duration > 1.2
     && activeVideo.currentTime >= duration - VIDEO_CROSSFADE_SECONDS
   ) {
@@ -371,11 +422,9 @@ function syncVideoPlayback() {
     return
   }
 
-  if (activeVideo?.paused) {
-    activeVideo.play().catch(() => undefined)
-  }
-  if (incomingVideo && incomingVideo !== activeVideo && incomingVideo.paused) {
-    incomingVideo.play().catch(() => undefined)
+  playVideoIfNeeded(activeVideo)
+  if (incomingVideo && incomingVideo !== activeVideo) {
+    playVideoIfNeeded(incomingVideo)
   }
 }
 
@@ -466,10 +515,17 @@ function showUnderConstruction() {
   })
 }
 
+function handleDocumentVisibilityChange() {
+  if (!document.hidden) {
+    syncVideoPlayback()
+  }
+}
+
 onMounted(() => {
   motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
   window.addEventListener('scroll', handleScroll, { passive: true })
   window.addEventListener('resize', handleScroll, { passive: true })
+  document.addEventListener('visibilitychange', handleDocumentVisibilityChange)
 })
 
 onBeforeUnmount(() => {
@@ -478,6 +534,7 @@ onBeforeUnmount(() => {
   window.cancelAnimationFrame(scrollFrame)
   window.removeEventListener('scroll', handleScroll)
   window.removeEventListener('resize', handleScroll)
+  document.removeEventListener('visibilitychange', handleDocumentVisibilityChange)
 })
 </script>
 
@@ -494,6 +551,7 @@ onBeforeUnmount(() => {
       aria-hidden="true"
     ></div>
     <AlbumDetailNav
+      :album-id="album?.id || route.params.id"
       :album-title="album?.title || ''"
       :album-year="albumYear"
       :center-text="navMessage"
@@ -523,6 +581,8 @@ onBeforeUnmount(() => {
           class="album-film"
           :class="{
             'album-film--placeholder': editorial.media.mode === 'placeholder',
+            [`album-film--title-${editorial.titleLayout}`]:
+              Boolean(editorial.titleLayout),
           }"
           :aria-label="
             editorial.media.mode === 'video'
@@ -536,15 +596,19 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           >
             <video
-              v-for="(_, index) in 2"
+              v-for="(_, index) in videoLayerCount"
               :key="index"
               :ref="(element) => setVideoRef(element, index)"
               class="album-film__video"
               :class="videoClass(index)"
-              :poster="editorial.media.posterUrl"
+              :poster="editorial.isSunChild ? editorial.media.posterUrl : undefined"
+              :autoplay="!editorial.isSunChild"
               muted
+              :loop="!editorial.isSunChild"
               playsinline
               preload="auto"
+              @loadeddata="handleVideoReady(index)"
+              @canplay="handleVideoReady(index)"
               @ended="handleVideoEnded(index)"
             >
               <source :src="editorial.media.videoUrl" type="video/mp4" />
@@ -1047,6 +1111,57 @@ onBeforeUnmount(() => {
     );
   translate: 0 var(--film-title-y);
   will-change: translate, opacity;
+}
+
+.album-film:is(
+  .album-film--title-bottom-right,
+  .album-film--title-bottom-left,
+  .album-film--title-upper-left,
+  .album-film--title-upper-right
+) .album-film__title {
+  display: block;
+  padding: 0;
+}
+
+.album-film:is(
+  .album-film--title-bottom-right,
+  .album-film--title-bottom-left,
+  .album-film--title-upper-left,
+  .album-film--title-upper-right
+) .album-film__title-inner {
+  position: absolute;
+  width: max-content;
+  max-width: 92vw;
+  transform: translateY(-50%);
+}
+
+.album-film:is(
+  .album-film--title-bottom-right,
+  .album-film--title-bottom-left,
+  .album-film--title-upper-left,
+  .album-film--title-upper-right
+) .album-film__title h1 {
+  white-space: nowrap;
+}
+
+.album-film--title-bottom-right .album-film__title-inner {
+  top: 82%;
+  right: 4%;
+}
+
+.album-film--title-bottom-left .album-film__title-inner {
+  top: 82%;
+  left: 4%;
+}
+
+.album-film--title-upper-left .album-film__title-inner {
+  top: 22%;
+  left: 4%;
+}
+
+.album-film--title-upper-right .album-film__title-inner {
+  top: 17%;
+  right: 4%;
 }
 
 .album-film__title h1 {

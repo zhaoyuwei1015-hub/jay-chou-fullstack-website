@@ -6,8 +6,7 @@ RUN npm --prefix frontend ci
 
 COPY frontend ./frontend
 COPY 媒体素材/albums/covers ./媒体素材/albums/covers
-COPY 媒体素材/albums/videos/sun-child-mv-1080.mp4 \
-    ./媒体素材/albums/videos/sun-child-mv-1080.mp4
+COPY 媒体素材/albums/videos ./媒体素材/albums/videos
 COPY 媒体素材/albums/高清图片 ./媒体素材/albums/高清图片
 
 ARG VITE_API_BASE_URL=/

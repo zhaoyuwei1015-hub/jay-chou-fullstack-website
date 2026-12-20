@@ -1942,24 +1942,51 @@ onBeforeUnmount(() => {
         class="song-silk-gallery__interaction-hint"
         aria-label="喜欢哪张，点他。滑动滚轮，下面更精彩。"
       >
-        <VariableProximity
-          class="song-silk-gallery__interaction-line"
-          label="喜欢哪张，点他！"
-          :radius="110"
-          :scale="1.055"
-          :lift="0.025"
-          idle-wave
-          aria-hidden="true"
-        />
-        <VariableProximity
+        <span class="song-silk-gallery__interaction-line">
+          <VariableProximity
+            label="喜欢哪张，"
+            :radius="110"
+            :scale="1.055"
+            :lift="0.025"
+            idle-wave
+            aria-hidden="true"
+          />
+          <VariableProximity
+            class="song-silk-gallery__interaction-highlight"
+            label="点他"
+            :radius="110"
+            :scale="1.055"
+            :lift="0.025"
+            :from-weight="700"
+            :to-weight="700"
+            idle-wave
+            aria-hidden="true"
+          />
+          <span aria-hidden="true">！</span>
+        </span>
+        <span
           class="song-silk-gallery__interaction-line song-silk-gallery__interaction-line--offset"
-          label="滑动滚轮，下面更精彩"
-          :radius="110"
-          :scale="1.055"
-          :lift="0.025"
-          idle-wave
-          aria-hidden="true"
-        />
+        >
+          <VariableProximity
+            class="song-silk-gallery__interaction-highlight"
+            label="滑动滚轮"
+            :radius="110"
+            :scale="1.055"
+            :lift="0.025"
+            :from-weight="700"
+            :to-weight="700"
+            idle-wave
+            aria-hidden="true"
+          />
+          <VariableProximity
+            label="，下面更精彩"
+            :radius="110"
+            :scale="1.055"
+            :lift="0.025"
+            idle-wave
+            aria-hidden="true"
+          />
+        </span>
       </p>
       <p
         class="song-silk-gallery__wordmark"
@@ -2089,11 +2116,12 @@ onBeforeUnmount(() => {
   align-items: flex-end;
   gap: 0.08em;
   margin: 0;
-  color: #ffffff;
+  color: #1d1d1f;
   font: 400 clamp(22px, 1.85vw, 34px)/0.96 var(--font-smiley);
   letter-spacing: -0.045em;
-  mix-blend-mode: difference;
+  mix-blend-mode: normal;
   pointer-events: none;
+  text-shadow: 0 1px 6px rgba(255, 255, 255, 0.72);
   white-space: nowrap;
   will-change: opacity;
 }
@@ -2104,6 +2132,12 @@ onBeforeUnmount(() => {
 
 .song-silk-gallery__interaction-line--offset {
   transform: translate(-1.1em, 0.58em);
+}
+
+.song-silk-gallery__interaction-highlight {
+  color: #7c3aed;
+  font-weight: 700;
+  text-shadow: 0 1px 8px rgba(124, 58, 237, 0.22);
 }
 
 .song-silk-gallery__wordmark {

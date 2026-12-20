@@ -1,7 +1,49 @@
+import jayVideoUrl from '../../../媒体素材/albums/videos/Jay.mp4?url'
+import aiYouVideoUrl from '../../../媒体素材/albums/videos/哎呦，不错哦.mp4?url'
+import bdjyVideoUrl from '../../../媒体素材/albums/videos/八度空间.mp4?url'
+import fantasyVideoUrl from '../../../媒体素材/albums/videos/范特西.mp4?url'
+import jingtanhaoVideoUrl from '../../../媒体素材/albums/videos/惊叹号.mp4?url'
+import kuashidaiVideoUrl from '../../../媒体素材/albums/videos/跨时代.mp4?url'
+import mojiezuoVideoUrl from '../../../媒体素材/albums/videos/魔杰座.mp4?url'
+import qilixiangVideoUrl from '../../../媒体素材/albums/videos/七里香.mp4?url'
+import shierVideoUrl from '../../../媒体素材/albums/videos/十二新作.mp4?url'
+import wohenmangVideoUrl from '../../../媒体素材/albums/videos/我很忙.mp4?url'
+import yehuimeiVideoUrl from '../../../媒体素材/albums/videos/叶惠美.mp4?url'
+import yiranVideoUrl from '../../../媒体素材/albums/videos/依然范特西.mp4?url'
+import bedtimeVideoUrl from '../../../媒体素材/albums/videos/周杰伦的床边故事.mp4?url'
+import greatestVideoUrl from '../../../媒体素材/albums/videos/最伟大的作品.mp4?url'
+import novemberVideoUrl from '../../../媒体素材/albums/videos/十一月的萧邦.mp4?url'
 import sunChildVideoUrl from '../../../媒体素材/albums/videos/sun-child-mv-1080.mp4?url'
 import { getAlbumStills } from '../utils/albumMedia'
 import { buildVariedSongNote } from './albumSongNotes'
 import { getSongPrompt } from './albumSongPrompts'
+
+const ALBUM_VIDEO_SOURCES = {
+  Jay: { videoUrl: jayVideoUrl, durationSeconds: 5 },
+  范特西: { videoUrl: fantasyVideoUrl, durationSeconds: 9 },
+  八度空间: { videoUrl: bdjyVideoUrl, durationSeconds: 7 },
+  叶惠美: { videoUrl: yehuimeiVideoUrl, durationSeconds: 7 },
+  七里香: { videoUrl: qilixiangVideoUrl, durationSeconds: 12 },
+  依然范特西: { videoUrl: yiranVideoUrl, durationSeconds: 9 },
+  我很忙: { videoUrl: wohenmangVideoUrl, durationSeconds: 8 },
+  魔杰座: { videoUrl: mojiezuoVideoUrl, durationSeconds: 8 },
+  跨时代: { videoUrl: kuashidaiVideoUrl, durationSeconds: 7 },
+  惊叹号: { videoUrl: jingtanhaoVideoUrl, durationSeconds: 5.5 },
+  十二新作: { videoUrl: shierVideoUrl, durationSeconds: 10 },
+  '哎呦，不错哦': { videoUrl: aiYouVideoUrl, durationSeconds: 6 },
+  十一月的萧邦: { videoUrl: novemberVideoUrl, durationSeconds: 4.7 },
+  周杰伦的床边故事: { videoUrl: bedtimeVideoUrl, durationSeconds: 11 },
+  最伟大的作品: { videoUrl: greatestVideoUrl, durationSeconds: 15 },
+}
+
+const ALBUM_TITLE_LAYOUTS = {
+  最伟大的作品: 'bottom-right',
+  周杰伦的床边故事: 'bottom-left',
+  惊叹号: 'bottom-right',
+  跨时代: 'upper-left',
+  七里香: 'bottom-left',
+  Jay: 'upper-right',
+}
 
 const SUN_CHILD_MEDIA = {
   mode: 'video',
@@ -430,7 +472,23 @@ function buildPlaceholderMedia(album, title, coverUrl) {
     frameLabel: catalog?.label || 'ALBUM VISUAL',
     navPrompt: `《${title}》的影像位先留在这里，往下看看专辑档案`,
     placeholderTitle: 'MV 影像位已预留',
-    placeholderNote: '当前专辑mv模块素材还在搜集，目前仅太阳之子专辑模块有mv素材。',
+    placeholderNote: '当前专辑mv模块素材还在搜集，后续会陆续补充。',
+  }
+}
+
+function buildVideoMedia(title, coverUrl) {
+  const source = ALBUM_VIDEO_SOURCES[title]
+  const catalog = ALBUM_CATALOG[title]
+  const duration = `${source.durationSeconds} 秒`
+
+  return {
+    mode: 'video',
+    volume: catalog?.volume || 0,
+    videoUrl: source.videoUrl,
+    posterUrl: coverUrl,
+    caption: `专辑 MV 片段 · ${duration}循环`,
+    frameLabel: catalog?.label || 'ALBUM VISUAL',
+    navPrompt: `看看《${title}》的影像，再往下读专辑档案`,
   }
 }
 
@@ -446,10 +504,13 @@ export function getAlbumExperience(album, songs, coverUrl) {
         ...SUN_CHILD_MEDIA,
         posterUrl: coverUrl,
       }
-    : buildPlaceholderMedia(album, title, coverUrl)
+    : ALBUM_VIDEO_SOURCES[title]
+      ? buildVideoMedia(title, coverUrl)
+      : buildPlaceholderMedia(album, title, coverUrl)
 
   return {
     isSunChild,
+    titleLayout: ALBUM_TITLE_LAYOUTS[title] || '',
     media,
     headline:
       isSunChild

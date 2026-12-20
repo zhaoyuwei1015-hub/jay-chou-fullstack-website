@@ -7,6 +7,7 @@ import {
   ref,
   watch,
 } from 'vue'
+import { useRouter } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
 import SplitFlapText from './SplitFlapText.vue'
@@ -24,6 +25,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  albumId: {
+    type: [String, Number],
+    default: '',
+  },
   dense: {
     type: Boolean,
     default: false,
@@ -39,6 +44,7 @@ const props = defineProps({
 })
 
 const authStore = useAuthStore()
+const router = useRouter()
 const menuOpen = ref(false)
 const messageViewport = ref(null)
 const messageTrack = ref(null)
@@ -47,6 +53,7 @@ let messageMeasureFrame = null
 let messageMeasureTimer = null
 let messageResizeObserver = null
 let messageTrackResizeObserver = null
+let messageAnimation = null
 
 const navItems = computed(() => [
   { label: '首页', href: '/' },
@@ -69,6 +76,21 @@ function toggleMenu() {
   menuOpen.value = !menuOpen.value
 }
 
+function returnToPreviousPage() {
+  const historyBack = window.history.state?.back
+  if (typeof historyBack === 'string' && historyBack) {
+    router.back()
+    return
+  }
+
+  router.push({
+    name: 'albums',
+    query: props.albumId
+      ? { albumId: String(props.albumId) }
+      : undefined,
+  })
+}
+
 function handleKeydown(event) {
   if (event.key === 'Escape') {
     closeMenu()
@@ -77,7 +99,7 @@ function handleKeydown(event) {
 
 const messageAnimationDuration = computed(() => {
   const duration = Math.min(8.2, Math.max(5.2, 4.2 + messageOverflow.value / 42))
-  return `${duration.toFixed(2)}s`
+  return Math.round(duration * 1000)
 })
 
 function measureMessageOverflow() {
@@ -93,9 +115,102 @@ function measureMessageOverflow() {
     - Number.parseFloat(style.paddingLeft || '0')
     - Number.parseFloat(style.paddingRight || '0')
   const contentWidth = Math.ceil(track.scrollWidth)
-  messageOverflow.value = contentWidth > availableWidth + 1
+  const nextOverflow = contentWidth > availableWidth + 1
     ? Math.ceil(contentWidth - availableWidth + 24)
     : 0
+  if (nextOverflow === messageOverflow.value && messageAnimation) {
+    return
+  }
+  messageOverflow.value = nextOverflow
+  restartMessageAnimation()
+}
+
+function restartMessageAnimation() {
+  messageAnimation?.cancel()
+  messageAnimation = null
+  const track = messageTrack.value
+  const overflow = messageOverflow.value
+  if (
+    !track
+    || overflow <= 0
+    || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return
+  }
+
+  const initialDelay = 760
+  const holdAtEnd = 600
+  const fadeOutDuration = 180
+  const fadeInDuration = 220
+  const moveDuration = messageAnimationDuration.value
+  const resetAtMs =
+    initialDelay
+    + moveDuration
+    + holdAtEnd
+    + fadeOutDuration
+  const resetEndMs = resetAtMs + 1
+  const totalDuration = resetEndMs + fadeInDuration
+  const movementStart = initialDelay / totalDuration
+  const movementEnd = (initialDelay + moveDuration) / totalDuration
+  const holdEnd = (initialDelay + moveDuration + holdAtEnd) / totalDuration
+  const resetAt = resetAtMs / totalDuration
+  const resetEnd = resetEndMs / totalDuration
+  const fadeInEnd = 1
+
+  messageAnimation = track.animate(
+    [
+      {
+        offset: 0,
+        transform: 'translateX(0)',
+        opacity: 1,
+      },
+      {
+        offset: movementStart,
+        transform: 'translateX(0)',
+        opacity: 1,
+        easing: 'cubic-bezier(0.45, 0, 0.2, 1)',
+      },
+      {
+        offset: movementEnd,
+        transform: `translateX(-${overflow}px)`,
+        opacity: 1,
+      },
+      {
+        offset: holdEnd,
+        transform: `translateX(-${overflow}px)`,
+        opacity: 1,
+      },
+      {
+        offset: resetAt,
+        transform: `translateX(-${overflow}px)`,
+        opacity: 0,
+      },
+      {
+        offset: resetEnd,
+        transform: 'translateX(0)',
+        opacity: 0,
+      },
+      {
+        offset: fadeInEnd,
+        transform: 'translateX(0)',
+        opacity: 1,
+      },
+    ],
+    {
+      duration: totalDuration,
+      iterations: Number.POSITIVE_INFINITY,
+    },
+  )
+}
+
+function pauseMessageAnimation() {
+  messageAnimation?.pause()
+}
+
+function resumeMessageAnimation() {
+  if (messageAnimation?.playState === 'paused') {
+    messageAnimation.play()
+  }
 }
 
 function scheduleMessageMeasure(delay = 0) {
@@ -124,6 +239,8 @@ watch(
   () => props.centerText,
   async () => {
     messageOverflow.value = 0
+    messageAnimation?.cancel()
+    messageAnimation = null
     await nextTick()
     scheduleMessageMeasure()
     scheduleMessageMeasure(650)
@@ -138,6 +255,8 @@ watch(
       messageTrackResizeObserver?.unobserve(previousTrack)
     }
     if (track) {
+      messageAnimation?.cancel()
+      messageAnimation = null
       messageTrackResizeObserver?.observe(track)
       scheduleMessageMeasure()
       scheduleMessageMeasure(650)
@@ -170,6 +289,8 @@ onBeforeUnmount(() => {
   messageTrackResizeObserver?.disconnect()
   window.cancelAnimationFrame(messageMeasureFrame)
   window.clearTimeout(messageMeasureTimer)
+  messageAnimation?.cancel()
+  messageAnimation = null
   document.body.style.overflow = ''
   document.removeEventListener('keydown', handleKeydown)
 })
@@ -194,11 +315,29 @@ onBeforeUnmount(() => {
       </Transition>
     </RouterLink>
 
+    <button
+      class="album-detail-nav__back"
+      type="button"
+      aria-label="返回上一页"
+      @click="returnToPreviousPage"
+    >
+      <span class="album-detail-nav__back-sign" aria-hidden="true">
+        <svg viewBox="0 0 512 512">
+          <path d="M217.9 105.9L340.7 228.7c7.2 7.2 11.3 17.1 11.3 27.3s-4.1 20.1-11.3 27.3L217.9 406.1c-6.4 6.4-15 9.9-24 9.9c-18.7 0-33.9-15.2-33.9-33.9l0-62.1L32 320c-17.7 0-32-14.3-32-32l0-64c0-17.7 14.3-32 32-32l128 0 0-62.1c0-18.7 15.2-33.9 33.9-33.9c9 0 17.6 3.6 24 9.9zM352 416l64 0c17.7 0 32-14.3 32-32l0-256c0-17.7-14.3-32-32-32l-64 0c-17.7 0-32-14.3-32-32s14.3-32 32-32l64 0c53 0 96 43 96 96l0 256c0 53-43 96-96 96l-64 0c-17.7 0-32-14.3-32-32s14.3-32 32-32z"></path>
+        </svg>
+      </span>
+      <span class="album-detail-nav__back-text" aria-hidden="true">返回上一页</span>
+    </button>
+
     <div
       ref="messageViewport"
       class="album-detail-nav__message"
       :class="{ 'has-overflow': messageOverflow > 0 }"
       aria-live="polite"
+      @pointerenter="pauseMessageAnimation"
+      @pointerleave="resumeMessageAnimation"
+      @focusin="pauseMessageAnimation"
+      @focusout="resumeMessageAnimation"
     >
       <Transition
         name="album-nav-message"
@@ -209,10 +348,6 @@ onBeforeUnmount(() => {
           ref="messageTrack"
           class="album-detail-nav__message-track"
           :class="{ 'is-overflowing': messageOverflow > 0 }"
-          :style="{
-            '--nav-message-distance': `${messageOverflow}px`,
-            '--nav-message-duration': messageAnimationDuration,
-          }"
           :title="messageOverflow > 0 ? centerText : undefined"
         >
           <SplitFlapText
@@ -255,17 +390,6 @@ onBeforeUnmount(() => {
           :class="{ 'is-dense': dense }"
           aria-label="专辑导航"
         >
-          <header class="album-detail-menu__header">
-            <span class="album-detail-menu__mark" aria-hidden="true">J</span>
-            <div class="album-detail-menu__heading">
-              <span>ALBUM MENU</span>
-              <strong>{{ albumTitle }}</strong>
-            </div>
-            <button type="button" aria-label="关闭导航" @click="closeMenu">
-              <i></i>
-            </button>
-          </header>
-
           <nav class="album-detail-menu__routes" aria-label="全站模块">
             <RouterLink
               v-for="item in navItems"
@@ -276,7 +400,7 @@ onBeforeUnmount(() => {
               @click="closeMenu"
             >
               <span>{{ item.label }}</span>
-              <small>{{ item.active ? '正在浏览' : '进入模块' }}</small>
+              <small v-if="item.active">正在浏览</small>
             </RouterLink>
           </nav>
 
@@ -292,14 +416,21 @@ onBeforeUnmount(() => {
   --nav-ink: #111110;
   --nav-muted: #73736f;
   --nav-line: rgba(17, 17, 16, 0.14);
+  --nav-back-size: 32px;
+  --nav-back-expanded-width: 116px;
+  --nav-back-surface: rgba(17, 17, 16, 0.075);
+  --nav-back-surface-hover: rgba(17, 17, 16, 0.12);
+  --nav-back-border: rgba(17, 17, 16, 0.2);
+  --nav-back-ink: #111110;
+  --nav-back-focus: #111110;
   position: fixed;
-  z-index: 80;
+  z-index: 5200;
   top: 16px;
   left: 50%;
   display: grid;
-  width: min(360px, calc(100vw - 40px));
+  width: min(460px, calc(100vw - 40px));
   height: 42px;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
   align-items: center;
   padding: 4px 5px 4px 4px;
   border: 1px solid rgba(17, 17, 16, 0.1);
@@ -320,8 +451,9 @@ onBeforeUnmount(() => {
 }
 
 .album-detail-nav.is-dense {
+  --nav-back-size: 27px;
   top: 9px;
-  width: min(300px, calc(100vw - 24px));
+  width: min(410px, calc(100vw - 24px));
   height: 38px;
   background: rgba(243, 242, 238, 0.94);
 }
@@ -331,6 +463,11 @@ onBeforeUnmount(() => {
   --nav-ink: #f3f2ee;
   --nav-muted: #a3a29c;
   --nav-line: rgba(243, 242, 238, 0.18);
+  --nav-back-surface: rgba(0, 0, 0, 0.34);
+  --nav-back-surface-hover: rgba(0, 0, 0, 0.5);
+  --nav-back-border: rgba(243, 242, 238, 0.22);
+  --nav-back-ink: #f3f2ee;
+  --nav-back-focus: #f3f2ee;
   border-color: rgba(243, 242, 238, 0.12);
   background: var(--nav-paper);
   box-shadow:
@@ -354,6 +491,114 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding-right: 10px;
   border-right: 1px solid var(--nav-line);
+}
+
+/*
+ * 返回按钮的展开动效改编自 Uiverse.io 的 hard-panther-43：
+ * https://uiverse.io/vinodjangid07/hard-panther-43
+ *
+ * MIT License
+ * Copyright (c) 2023 Uiverse.io
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ * SOFTWARE.
+ */
+.album-detail-nav__back {
+  position: relative;
+  display: flex;
+  width: var(--nav-back-size);
+  height: var(--nav-back-size);
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  margin: 0 4px 0 2px;
+  overflow: hidden;
+  border: 1px solid var(--nav-back-border);
+  border-radius: 4px;
+  background: var(--nav-back-surface);
+  color: var(--nav-back-ink);
+  cursor: pointer;
+  transition:
+    width 300ms ease,
+    background-color 300ms ease,
+    border-color 300ms ease;
+}
+
+.album-detail-nav__back:hover {
+  width: var(--nav-back-expanded-width);
+  background: var(--nav-back-surface-hover);
+}
+
+.album-detail-nav__back-sign {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  transition-duration: 0.3s;
+}
+
+.album-detail-nav__back-sign svg {
+  width: 16px;
+  flex: none;
+  transform: scaleX(-1);
+}
+
+.album-detail-nav__back-sign svg path {
+  fill: currentColor;
+}
+
+.album-detail-nav__back-text {
+  position: absolute;
+  right: 0;
+  width: 0;
+  padding-right: 0;
+  color: var(--nav-back-ink);
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0;
+  line-height: 1;
+  text-align: center;
+  transition-duration: 0.3s;
+  white-space: nowrap;
+}
+
+.album-detail-nav__back:hover .album-detail-nav__back-sign,
+.album-detail-nav__back:focus-visible .album-detail-nav__back-sign {
+  width: 34%;
+  padding-left: 10px;
+}
+
+.album-detail-nav__back:hover .album-detail-nav__back-text,
+.album-detail-nav__back:focus-visible .album-detail-nav__back-text {
+  width: 66%;
+  padding-right: 7px;
+  opacity: 1;
+}
+
+.album-detail-nav__back:focus-visible {
+  width: var(--nav-back-expanded-width);
+  outline: 2px solid var(--nav-back-focus);
+  outline-offset: 2px;
+}
+
+.album-detail-nav__back:active {
+  transform: translate(2px, 2px);
 }
 
 .album-detail-nav__mark {
@@ -448,14 +693,8 @@ onBeforeUnmount(() => {
 }
 
 .album-detail-nav__message-track.is-overflowing {
-  animation: album-nav-message-drift var(--nav-message-duration, 6s) cubic-bezier(0.45, 0, 0.2, 1) 760ms 1 forwards;
   justify-content: flex-start;
   will-change: transform;
-}
-
-.album-detail-nav__message:hover .album-detail-nav__message-track,
-.album-detail-nav__message:focus-within .album-detail-nav__message-track {
-  animation-play-state: paused;
 }
 
 .album-detail-nav__message-track :deep(.split-flap-text) {
@@ -470,18 +709,6 @@ onBeforeUnmount(() => {
   font-weight: 500;
   letter-spacing: 0.02em;
   white-space: nowrap;
-}
-
-@keyframes album-nav-message-drift {
-  0%,
-  14% {
-    transform: translateX(0);
-  }
-
-  60%,
-  100% {
-    transform: translateX(calc(-1 * var(--nav-message-distance, 0px)));
-  }
 }
 
 .album-detail-nav__toggle {
@@ -594,85 +821,25 @@ onBeforeUnmount(() => {
 
 .album-detail-menu__panel {
   position: absolute;
-  top: 16px;
+  top: 58px;
   left: 50%;
   display: grid;
-  width: min(360px, calc(100vw - 40px));
-  max-height: min(34svh, calc(100svh - 32px));
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(460px, calc(100vw - 40px));
+  max-height: min(52svh, calc(100svh - 74px));
+  grid-template-rows: minmax(0, 1fr);
   overflow-x: hidden;
   overflow-y: auto;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0 0 6px 6px;
   background: #101010;
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.42);
   transform: translateX(-50%);
 }
 
 .album-detail-menu__panel.is-dense {
-  top: 9px;
-  width: min(300px, calc(100vw - 24px));
-}
-
-.album-detail-menu__header {
-  display: grid;
-  min-height: 38px;
-  grid-template-columns: 38px minmax(0, 1fr) 34px;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 7px;
-  border-bottom: 1px solid rgba(243, 242, 238, 0.14);
-}
-
-.album-detail-menu__mark {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 50%;
-  background: #f3f2ee;
-  color: #111110;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 13px;
-}
-
-.album-detail-menu__heading {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  text-align: center;
-}
-
-.album-detail-menu__heading span {
-  color: rgba(243, 242, 238, 0.48);
-  font-size: 6px;
-  letter-spacing: 0.15em;
-}
-
-.album-detail-menu__heading strong {
-  font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-}
-
-.album-detail-menu__header button {
-  position: relative;
-  width: 42px;
-  height: 30px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.album-detail-menu__header button i {
-  position: absolute;
-  top: 14px;
-  left: 10px;
-  width: 22px;
-  height: 2px;
-  background: currentColor;
+  top: 47px;
+  width: min(410px, calc(100vw - 24px));
+  max-height: min(52svh, calc(100svh - 63px));
 }
 
 .album-detail-menu__routes {
@@ -746,6 +913,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 760px) {
   .album-detail-nav {
+    --nav-back-expanded-width: 108px;
     top: 8px;
     width: calc(100vw - 16px);
     height: 42px;
@@ -758,7 +926,7 @@ onBeforeUnmount(() => {
   }
 
   .album-detail-nav__brand {
-    max-width: 94px;
+    max-width: 56px;
     padding-right: 6px;
   }
 
@@ -768,7 +936,7 @@ onBeforeUnmount(() => {
   }
 
   .album-detail-nav__album {
-    max-width: 50px;
+    display: none;
   }
 
   .album-detail-nav__album small {
@@ -787,34 +955,18 @@ onBeforeUnmount(() => {
   }
 
   .album-detail-menu__panel {
-    top: 8px;
+    top: 50px;
     left: 50%;
     width: calc(100vw - 16px);
-    max-height: 34svh;
-    border-radius: 6px;
+    max-height: min(52svh, calc(100svh - 66px));
+    border-radius: 0 0 6px 6px;
     transform: translateX(-50%);
   }
 
   .album-detail-menu__panel.is-dense {
-    top: 6px;
-    width: calc(100vw - 16px);
-  }
-
-  .album-detail-menu__header {
-    min-height: 38px;
-    grid-template-columns: 38px minmax(0, 1fr) 30px;
-    gap: 8px;
-    padding: 3px 6px;
-  }
-
-  .album-detail-menu__mark {
-    width: 28px;
-    height: 28px;
-    font-size: 11px;
-  }
-
-  .album-detail-menu__heading strong {
-    font-size: 13px;
+    top: 42px;
+    width: calc(100vw - 12px);
+    max-height: min(52svh, calc(100svh - 58px));
   }
 
   .album-detail-menu__route {
