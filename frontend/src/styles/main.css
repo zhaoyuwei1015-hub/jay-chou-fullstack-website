@@ -4318,7 +4318,7 @@ a {
   display: grid;
   place-items: center;
   perspective: 1800px;
-  touch-action: none;
+  touch-action: pan-y;
 }
 
 .album-index__disc-shadow {
@@ -5692,7 +5692,7 @@ a {
   background: transparent;
   color: var(--ink);
   cursor: grab;
-  touch-action: none;
+  touch-action: pan-y;
   transform-origin: center;
 }
 

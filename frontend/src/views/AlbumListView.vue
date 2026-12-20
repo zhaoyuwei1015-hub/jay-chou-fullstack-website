@@ -24,6 +24,10 @@ const SWITCH_DURATION = 180
 const WHEEL_THRESHOLD = 72
 const WHEEL_RESET_DELAY = 450
 const WHEEL_FAST_GAP = 140
+const SWIPE_DISTANCE = 44
+const SWIPE_QUICK_DISTANCE = 28
+const SWIPE_QUICK_DURATION = 320
+const SWIPE_AXIS_RATIO = 1.25
 const DISC_LAYOUTS = {
   desktop: {
     '-2': { x: 0.015, y: 0.65, scale: 0.62, opacity: 0.52, rotation: 3.4 },
@@ -99,6 +103,12 @@ const dragState = {
   lastY: 0,
   lastAt: 0,
   moved: false,
+}
+const swipeState = {
+  pointerId: null,
+  startX: 0,
+  startY: 0,
+  startAt: 0,
 }
 
 let switchTimer = null
@@ -301,6 +311,63 @@ function drainAlbumQueue() {
   while (!isSwitching.value && pendingAlbumSteps.length) {
     startAlbumSwitch(pendingAlbumSteps.shift())
   }
+}
+
+function handleStagePointerDown(event) {
+  if (
+    event.pointerType !== 'touch'
+    || !event.isPrimary
+    || swipeState.pointerId !== null
+  ) {
+    return
+  }
+
+  swipeState.pointerId = event.pointerId
+  swipeState.startX = event.clientX
+  swipeState.startY = event.clientY
+  swipeState.startAt = performance.now()
+}
+
+function resetStageSwipe(event) {
+  if (
+    event
+    && swipeState.pointerId !== null
+    && swipeState.pointerId !== event.pointerId
+  ) {
+    return
+  }
+
+  swipeState.pointerId = null
+}
+
+function handleStagePointerUp(event) {
+  if (swipeState.pointerId !== event.pointerId) {
+    return
+  }
+
+  const deltaX = event.clientX - swipeState.startX
+  const deltaY = event.clientY - swipeState.startY
+  const absoluteX = Math.abs(deltaX)
+  const absoluteY = Math.abs(deltaY)
+  const elapsed = performance.now() - swipeState.startAt
+  resetStageSwipe(event)
+
+  const isHorizontal = absoluteX > absoluteY * SWIPE_AXIS_RATIO
+  const reachedDistance = absoluteX >= SWIPE_DISTANCE
+  const isQuickFlick = (
+    absoluteX >= SWIPE_QUICK_DISTANCE
+    && elapsed <= SWIPE_QUICK_DURATION
+  )
+  if (!isHorizontal || (!reachedDistance && !isQuickFlick)) {
+    return
+  }
+
+  suppressClick = true
+  window.clearTimeout(suppressClickTimer)
+  suppressClickTimer = window.setTimeout(() => {
+    suppressClick = false
+  }, 0)
+  moveAlbum(deltaX < 0 ? 1 : -1)
 }
 
 async function handleDiscClick(event, index) {
@@ -713,7 +780,13 @@ onBeforeUnmount(() => {
           <p>唱片架暂时是空的</p>
         </div>
 
-        <div v-else class="album-index__stage">
+        <div
+          v-else
+          class="album-index__stage"
+          @pointerdown="handleStagePointerDown"
+          @pointerup="handleStagePointerUp"
+          @pointercancel="resetStageSwipe"
+        >
         <aside
           v-if="currentAlbum"
           :key="currentAlbum.id"
